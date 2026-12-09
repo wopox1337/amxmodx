@@ -482,6 +482,7 @@ builder.RunBuildScripts(
     'modules/dod/dodfun/AMBuilder',
     'modules/dod/dodx/AMBuilder',
     'modules/engine/AMBuilder',
+    'modules/environmentvariables/AMBuilder',
     'modules/fakemeta/AMBuilder',
     'modules/fun/AMBuilder',
     'modules/geoip/AMBuilder',

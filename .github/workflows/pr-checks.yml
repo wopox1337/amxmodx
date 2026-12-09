@@ -108,6 +108,13 @@ jobs:
           python3 ../configure.py --enable-optimize --metamod=${{ env.DEPENDENCIES_ROOT }}/metamod-am --hlsdk=${{ env.DEPENDENCIES_ROOT }}/hlsdk --mysql=${{ env.DEPENDENCIES_ROOT }}/mysql-5.5
           ambuild
 
+      - name: Test Environment Variables (Linux)
+        if: startsWith(runner.os, 'Linux')
+        working-directory: amxmodx
+        run: |
+          tests/environmentvariables/run.sh
+          tests/environmentvariables/run_module.sh "$PWD/build/packages/base/addons/amxmodx/modules/environmentvariables_amxx_i386.so"
+
       - name: Build Windows
         if: startsWith(runner.os, 'Windows')
         working-directory: amxmodx
@@ -118,3 +125,11 @@ jobs:
           cd build
           python3 ../configure.py --enable-optimize --metamod=${{ env.DEPENDENCIES_ROOT_WIN }}\metamod-am --hlsdk=${{ env.DEPENDENCIES_ROOT_WIN }}\hlsdk --mysql=${{ env.DEPENDENCIES_ROOT_WIN }}\mysql-5.5
           ambuild
+
+      - name: Test Environment Variables (Windows)
+        if: startsWith(runner.os, 'Windows')
+        working-directory: amxmodx
+        shell: cmd
+        run: |
+          cl.exe /nologo /W4 /I modules\environmentvariables modules\environmentvariables\env.c tests\environmentvariables\env_test.c /Fe:build\env_test.exe
+          build\env_test.exe
