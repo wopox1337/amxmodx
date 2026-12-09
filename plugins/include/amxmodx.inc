@@ -3451,6 +3451,21 @@ native AutoExecConfig(bool:autoCreate = true, const name[] = "", const folder[] 
  */
 native RequestFrame(const callback[], any:data = 0);
 
+#define ENTITY_DATA_API_VERSION 1
+
+/**
+ * Returns the Entity Data API version implemented by the running AMX Mod X core.
+ *
+ * @note ENTITY_DATA_API_VERSION describes the include at compile time.
+ *       Use this native for the runtime version after confirming that it is
+ *       available. The feature may be absent from older AMX Mod X builds.
+ * @note For an optional dependency on an older core, use set_native_filter()
+ *       during plugin_natives() to detect missing natives before calling them.
+ *
+ * @return              API version, starting at 1
+ */
+native entity_data_api_version();
+
 /**
  * Stores a Pawn cell (integer, bool or Float) in a live entity.
  *
