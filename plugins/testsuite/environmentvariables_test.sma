@@ -9,16 +9,11 @@
 
 #include <amxmodx>
 
-#if !defined ENVVARS_API_VERSION
-	#error Environment Variables API is required for this test
-#endif
-
 public plugin_init()
 {
 	new const key[] = "AMXX_ENV_MODULE_SMOKE";
 	new text[16], error = 99;
-	if (envvars_api_version() != ENVVARS_API_VERSION
-		|| unset_environment_variable(key) != 0
+	if (unset_environment_variable(key) != 0
 		|| environment_variable_exists(key)
 		|| set_environment_variable(key, "", true, error) != 0 || error != 0
 		|| !environment_variable_exists(key)

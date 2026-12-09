@@ -114,9 +114,7 @@ int main(int argc, char **argv)
 	int nativeCount = 0;
 	while (natives[nativeCount].name)
 		++nativeCount;
-	assert(nativeCount == 5);
-	cell versionArgs[] = {0};
-	assert(Invoke("envvars_api_version", versionArgs) == 1);
+	assert(nativeCount == 4);
 
 	const char *key = "AMXX_ENV_MODULE_ABI_TEST";
 	Text(0, key);

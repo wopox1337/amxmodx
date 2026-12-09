@@ -24,29 +24,6 @@ your plugins. Error constants now use the module namespace (`ENVVARS_EINVAL`,
 | `UnSetEnvironmentVariable` | `unset_environment_variable` |
 
 
-## Check API availability
-
-- At compile time, check `defined ENVVARS_API_VERSION`, then compare the value
-  with the minimum version your plugin needs (initially 1). On a stock SDK
-  without this API, the macro is undefined and optional code can be omitted.
-- On the server, `envvars_api_version()` reports the version of the loaded
-  module. The compiler constant cannot tell you whether the server is using
-  the same build. `environment_variable_exists()` checks a variable, not
-  the module.
-- A required module is still the default. For an optional dependency, put
-  `#define AMXX_ENVVARS_OPTIONAL` before the include. Optional mode does not
-  autoload the module; list `environmentvariables` in `modules.ini` on
-  servers that should use the feature.
-
-See the [optional plugin test](../../plugins/testsuite/environmentvariables_optional_test.sma).
-It detects missing natives through `set_native_filter()` in `plugin_natives()`,
-then checks the runtime version without calling any unresolved native. If your
-plugin already has a native filter, combine the checks in that filter. Add
-each optional native your plugin actually imports to the exact-name check,
-and leave unrelated missing natives and attempted calls (`trap != 0`) as
-errors. Do not treat `LibraryExists()` alone as proof that the API exists;
-an older binary may advertise the same library name.
-
 ## Why a native module?
 
 AMXX plugins usually read settings from files under the mod directory or from

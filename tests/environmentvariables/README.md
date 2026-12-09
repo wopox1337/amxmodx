@@ -13,15 +13,11 @@
   negotiates the AMXX SDK interface, and exercises its registered natives
   using a test VM address space. `TEST_RUNNER` can point at an i386 launcher.
 - Compile `plugins/testsuite/environmentvariables_test.sma` against the packaged includes, then
-  load it with the module on an isolated GoldSrc test server and look for the
+  load it on an isolated GoldSrc test server with the module installed but not listed
+  in `modules.ini`. AMXX should autoload it. Look for the
   line `ENVIRONMENTVARIABLES_SMOKE: PASS`. It only touches a dedicated
   disposable test variable and cleans up on success or failure.
 
-- Compile `plugins/testsuite/environmentvariables_optional_test.sma` with the
-  new include. Load the same plugin with and without the module in
-  `modules.ini`: expect `ENVVARS_OPTIONAL: available` and
-  `ENVVARS_OPTIONAL: fallback`, respectively. Compile once with the stock
-  SDK (without the API) to exercise the compile-time fallback.
 - Compile `plugins/testsuite/environmentvariables_unused_test.sma` against
   the new SDK. It includes `amxmodx` but never calls an env native. Load it
   with the module absent and expect `NO_ENV_DEPENDENCY: PASS`: simply
