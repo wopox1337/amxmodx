@@ -3459,7 +3459,10 @@ native RequestFrame(const callback[], any:data = 0);
  *       its previous value, including a value of another type.
  * @note Data follows the lifetime of the edict, not just its index. It does
  *       not survive removal, reconnect, plugin unload or map change. A player
- *       death/respawn does not end the edict's lifetime. Worldspawn is excluded.
+ *       death/respawn does not end the edict's lifetime. Worldspawn and edicts
+ *       the engine does not expose by index are not supported.
+ * @note Integers, booleans and floats all use the same storage type. The
+ *       original Pawn tag is not stored.
  * @param entity        Live entity index
  * @param key           Plugin-local key
  * @param value         Cell to copy
@@ -3473,7 +3476,9 @@ native bool:entity_data_set(entity, const key[], any:value);
  * @param entity        Live entity index
  * @param key           Plugin-local key
  * @param value         Receives the cell; use the same tag as the stored value
- * @return              True if a cell was read, false otherwise
+ * @return              True if a cell was read, including a stored zero.
+ *                      False if the key is missing, stores a different type,
+ *                      or the entity, key or output is invalid.
  */
 native bool:entity_data_get(entity, const key[], &any:value);
 
@@ -3482,8 +3487,9 @@ native bool:entity_data_get(entity, const key[], &any:value);
  *
  * @param entity        Live entity index
  * @param key           Plugin-local key
- * @param value         String to copy; may be empty
- * @return              True on success, false otherwise
+ * @param value         Unpacked string to copy; may be empty
+ * @return              True on success. False on invalid input or allocation
+ *                      failure, including when the value exceeds 1023 bytes.
  */
 native bool:entity_data_set_string(entity, const key[], const value[]);
 
@@ -3494,7 +3500,9 @@ native bool:entity_data_set_string(entity, const key[], const value[]);
  * @param key           Plugin-local key
  * @param output        Destination buffer; unchanged on failure
  * @param maxlen        Maximum string length, excluding terminator (charsmax)
- * @return              True if a string was copied, false otherwise
+ * @return              True if the full string fit and was copied, including
+ *                      an empty string. False on insufficient space, a missing
+ *                      key, a different stored type or invalid input.
  */
 native bool:entity_data_get_string(entity, const key[], output[], maxlen);
 
@@ -3504,8 +3512,8 @@ native bool:entity_data_get_string(entity, const key[], output[], maxlen);
  * @param entity        Live entity index
  * @param key           Plugin-local key
  * @param values        Cells to copy
- * @param count         Number of cells (1 to 1024)
- * @return              True on success, false otherwise
+ * @param count         Number of readable cells starting at values (1 to 1024)
+ * @return              True on success, false on invalid input or allocation failure
  */
 native bool:entity_data_set_array(entity, const key[], const any:values[], count);
 
@@ -3516,7 +3524,9 @@ native bool:entity_data_set_array(entity, const key[], const any:values[], count
  * @param key           Plugin-local key
  * @param output        Destination buffer; unchanged on failure
  * @param capacity      Available cells in output
- * @return              Number of copied cells, or 0 on failure
+ * @return              Number of copied cells, or 0 if the destination is too
+ *                      small, the key is missing, the stored value is not an
+ *                      array or the input is invalid.
  */
 native entity_data_get_array(entity, const key[], any:output[], capacity);
 
