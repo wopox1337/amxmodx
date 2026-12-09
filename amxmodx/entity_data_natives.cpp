@@ -1,3 +1,4 @@
+// vim: set ts=4 sw=4 tw=99 noet:
 //
 // AMX Mod X, based on AMX Mod by Aleksander Naszko ("OLO").
 // Copyright (C) The AMX Mod X Development Team.
@@ -5,7 +6,6 @@
 // This software is licensed under the GNU General Public License, version 3 or higher.
 // Additional exceptions apply. For full license details, see LICENSE.txt or visit:
 //     https://alliedmods.net/amxmodx-license
-
 
 // AMX Mod X core natives for plugin-local data attached to live edicts.
 #include "amxmodx.h"
@@ -118,12 +118,14 @@ struct EntityDataKey
 	}
 };
 
+// bool:entity_data_set(entity, const key[], any:value)
 static cell AMX_NATIVE_CALL entity_data_set(AMX *amx, cell *params)
 {
 	EntityDataKey key;
 	return key.Read(amx, params, 3) && key.Set(amx, EntityDataCell, &params[3], sizeof(cell));
 }
 
+// bool:entity_data_get(entity, const key[], &any:value)
 static cell AMX_NATIVE_CALL entity_data_get(AMX *amx, cell *params)
 {
 	EntityDataKey key;
@@ -140,6 +142,7 @@ static cell AMX_NATIVE_CALL entity_data_get(AMX *amx, cell *params)
 	return 1;
 }
 
+// bool:entity_data_set_string(entity, const key[], const value[])
 static cell AMX_NATIVE_CALL entity_data_set_string(AMX *amx, cell *params)
 {
 	EntityDataKey key;
@@ -148,6 +151,7 @@ static cell AMX_NATIVE_CALL entity_data_set_string(AMX *amx, cell *params)
 	       key.Set(amx, EntityDataString, value, strlen(value) + 1);
 }
 
+// bool:entity_data_get_string(entity, const key[], output[], maxlen)
 static cell AMX_NATIVE_CALL entity_data_get_string(AMX *amx, cell *params)
 {
 	EntityDataKey key;
@@ -167,6 +171,7 @@ static cell AMX_NATIVE_CALL entity_data_get_string(AMX *amx, cell *params)
 	return 1;
 }
 
+// bool:entity_data_set_array(entity, const key[], const any:values[], count)
 static cell AMX_NATIVE_CALL entity_data_set_array(AMX *amx, cell *params)
 {
 	EntityDataKey key;
@@ -177,6 +182,7 @@ static cell AMX_NATIVE_CALL entity_data_set_array(AMX *amx, cell *params)
 	return value && key.Set(amx, EntityDataArray, value, params[4] * sizeof(cell));
 }
 
+// entity_data_get_array(entity, const key[], any:output[], capacity)
 static cell AMX_NATIVE_CALL entity_data_get_array(AMX *amx, cell *params)
 {
 	EntityDataKey key;
@@ -195,6 +201,7 @@ static cell AMX_NATIVE_CALL entity_data_get_array(AMX *amx, cell *params)
 	return static_cast<cell>(bytes / sizeof(cell));
 }
 
+// bool:entity_data_exists(entity, const key[])
 static cell AMX_NATIVE_CALL entity_data_exists(AMX *amx, cell *params)
 {
 	EntityDataKey key;
@@ -203,6 +210,7 @@ static cell AMX_NATIVE_CALL entity_data_exists(AMX *amx, cell *params)
 	return key.Read(amx, params, 2) && key.Get(amx, &type, &bytes);
 }
 
+// bool:entity_data_remove(entity, const key[])
 static cell AMX_NATIVE_CALL entity_data_remove(AMX *amx, cell *params)
 {
 	EntityDataKey key;

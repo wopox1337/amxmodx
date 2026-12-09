@@ -1,3 +1,4 @@
+// vim: set ts=4 sw=4 tw=99 noet:
 //
 // AMX Mod X, based on AMX Mod by Aleksander Naszko ("OLO").
 // Copyright (C) The AMX Mod X Development Team.
@@ -5,7 +6,6 @@
 // This software is licensed under the GNU General Public License, version 3 or higher.
 // Additional exceptions apply. For full license details, see LICENSE.txt or visit:
 //     https://alliedmods.net/amxmodx-license
-
 
 /* Engine-independent entity data storage for AMX Mod X. */
 #include "entity_data.h"
@@ -75,8 +75,8 @@ static Entry **FindEntry(Slot *slot, const void *owner, const char *key)
 }
 
 int EntityDataSet(EntityDataStore *store, size_t capacity, int index, int serial,
-                  const void *owner, const char *key, enum EntityDataType type,
-                  const void *value, size_t bytes)
+	const void *owner, const char *key, enum EntityDataType type,
+	const void *value, size_t bytes)
 {
 	Slot *slot;
 	Entry *entry, **link;
@@ -136,8 +136,8 @@ int EntityDataSet(EntityDataStore *store, size_t capacity, int index, int serial
 }
 
 const void *EntityDataGet(EntityDataStore *store, int index, int serial,
-                         const void *owner, const char *key, enum EntityDataType *type,
-                         size_t *bytes)
+	const void *owner, const char *key, enum EntityDataType *type,
+	size_t *bytes)
 {
 	Slot *slot = CurrentSlot(store, index, serial);
 	Entry *entry = slot ? *FindEntry(slot, owner, key) : NULL;
@@ -149,7 +149,7 @@ const void *EntityDataGet(EntityDataStore *store, int index, int serial,
 }
 
 int EntityDataRemove(EntityDataStore *store, int index, int serial,
-                     const void *owner, const char *key)
+	const void *owner, const char *key)
 {
 	Slot *slot = CurrentSlot(store, index, serial);
 	Entry **link, *entry;
