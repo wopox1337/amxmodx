@@ -12,7 +12,7 @@
   on a 32-bit-capable Linux host with multilib. It loads the packaged module,
   negotiates the AMXX SDK interface, and exercises its registered natives
   using a test VM address space. `TEST_RUNNER` can point at an i386 launcher.
-- Compile `environmentvariables_smoke.sma` against the packaged includes, then
+- Compile `plugins/testsuite/environmentvariables_test.sma` against the packaged includes, then
   load it with the module on an isolated GoldSrc test server and look for the
   line `ENVIRONMENTVARIABLES_SMOKE: PASS`. It only touches a dedicated
   disposable test variable and cleans up on success or failure.

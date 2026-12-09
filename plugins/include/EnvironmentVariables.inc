@@ -1,11 +1,11 @@
+// vim: set ts=4 sw=4 tw=99 noet:
 //
 // AMX Mod X, based on AMX Mod by Aleksander Naszko ("OLO").
 // Copyright (C) The AMX Mod X Development Team.
 //
 // This software is licensed under the GNU General Public License, version 3 or higher.
-// Additional exceptions apply. For full license details, visit:
+// Additional exceptions apply. For full license details, see LICENSE.txt or visit:
 //     https://alliedmods.net/amxmodx-license
-//
 
 #if defined _environment_variables
 	#endinput
@@ -34,11 +34,13 @@
  * @note The result is truncated to fit. Truncation does not split a valid
  *       UTF-8 character, and the return value is not the source length.
  * @note On supported POSIX systems, privileged executions may hide values.
+ *
  * @param name          Nonempty variable name (no '=')
  * @param buffer        Writable unpacked string buffer. Receives an empty
  *                      string if the variable is missing, invalid or unreadable.
  * @param buffLength    Maximum content bytes, excluding the terminator (charsmax).
  *                      Zero is valid and writes only the terminator.
+ *
  * @return              Number of bytes copied, 0 if none. An invalid output
  *                      address or length is rejected without a write.
  */
@@ -48,6 +50,7 @@ native GetEnvironmentVariable(const name[], buffer[], buffLength);
  * Checks if the server process environment has a readable variable.
  *
  * @param name          Nonempty variable name (no '=')
+ *
  * @return              True if readable and present, even if its value is empty.
  *                      False if missing, invalid or unreadable.
  */
@@ -65,6 +68,7 @@ native bool:EnvironmentVariableExists(const name[]);
  *                      Keeping that value is considered success.
  * @param _error        Optional output; receives 0 on success or a positive
  *                      errno-style value on failure (not a Windows error code).
+ *
  * @return              0 on success, -1 on failure
  */
 native SetEnvironmentVariable(const name[], const value[], bool:overwrite, &_error = 0);
@@ -75,6 +79,7 @@ native SetEnvironmentVariable(const name[], const value[], bool:overwrite, &_err
  * @param name          Nonempty variable name (no '=')
  * @param _error        Optional output; receives 0 on success or a positive
  *                      errno-style value on failure (not a Windows error code).
+ *
  * @return              0 on success (including a missing variable), -1 on failure
  */
 native UnSetEnvironmentVariable(const name[], &_error = 0);
