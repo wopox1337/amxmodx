@@ -12,12 +12,63 @@ are retained. The module replaces that binary; do not install both. The new
 `EnvironmentVariableExists()` distinguishes an empty variable from a missing
 one. The implementation uses the AMXX module SDK and a small native C backend.
 
-## Read configuration supplied at startup
+## Why a native module?
 
-Set a variable like `AMXX_MYPLUGIN_DB_PASSWORD` in the service or container
-configuration that starts the game server. Do not write its value in commands,
-ConVars, plugin configs, or server logs. Restart the server to apply changes
-made in the service or container configuration.
+AMXX plugins usually read settings from files under the mod directory or from
+ConVars. That works for gameplay settings. For deployment settings such as a
+database endpoint, metrics target, or installation name, the server launcher
+often already knows the right values. This module lets Pawn read that same
+process environment directly.
+
+You can ship one server image and one set of compiled plugins, then point
+development and production at different services at startup. There is no need
+to rebuild the image, edit the Pawn source, or keep a different plugin config
+for each instance. This works with Docker, a systemd unit, a shell script, or a
+hosting panel that can set the environment of the server process.
+
+## Docker Compose
+
+Add non-secret configuration to the existing HLDS service. For credentials,
+mount a Compose secret and pass its **file path**, not its value, in the
+environment:
+
+```yaml
+services:
+  hlds:
+    # Keep the existing image, command and volumes here.
+    environment:
+      AMXX_MYPLUGIN_DB_HOST: db
+      AMXX_MYPLUGIN_DB_PASSWORD_FILE: /run/secrets/amxx_db_password
+    secrets:
+      - amxx_db_password
+secrets:
+  amxx_db_password:
+    file: ./secrets/amxx-db-password
+```
+
+This is a fragment to merge into your existing Compose file. Keep the secret
+source file outside version control and readable only by the intended
+operators. Container environment variables are not a secret store: their
+values can appear in Docker inspection or diagnostic output. The `_FILE`
+suffix is a convention, not a feature of this module: the consuming plugin
+must explicitly read the mounted file, or use a database client that does so.
+
+## systemd and standalone HLDS
+
+- **systemd:** Set non-secret values with `Environment=` or a service-specific
+  `EnvironmentFile=`. For secrets, use `LoadCredential=`; the plugin can read
+  `CREDENTIALS_DIRECTORY` and open the expected credential file there.
+- **Shell or a hosting panel:** Set non-secret variables before starting HLDS.
+  For example, `AMXX_MYPLUGIN_DB_HOST=127.0.0.1 ./hlds_run -game cstrike`.
+  Variables have to be part of the launcher process's environment, not just
+  local shell variables. For credentials, prefer a protected file and pass
+  its path (where the hosting setup supports it).
+
+Restart the server process after changing launcher configuration. In Compose,
+recreate the container for changed environment settings. A map change does
+not reload the environment of an existing process.
+
+## Read and validate a setting in Pawn
 
 ```pawn
 #include <amxmodx>
@@ -25,23 +76,26 @@ made in the service or container configuration.
 
 public plugin_init()
 {
-    new password[256];
-    new length = GetEnvironmentVariable("AMXX_MYPLUGIN_DB_PASSWORD",
-        password, charsmax(password));
-    if (!length || length >= charsmax(password) - 3)
+    new host[256];
+    new length = GetEnvironmentVariable("AMXX_MYPLUGIN_DB_HOST",
+        host, charsmax(host));
+    if (!length || length >= charsmax(host) - 3)
     {
-        set_fail_state("Database password missing, empty, or too long");
+        set_fail_state("AMXX_MYPLUGIN_DB_HOST is missing, empty, or too long");
         return;
     }
 
-    // Pass password to the database client, not to the console or the log.
+    // Validate the host as needed, then pass it to the database client.
 }
 ```
 
-The example leaves room for the edge of a four-byte UTF-8 character: a result
-of 252 bytes or more could mean the value was truncated, so it rejects it.
-The native returns bytes written, not the untruncated source size. Truncation
-does not split valid UTF-8 characters.
+The example requires a nonempty endpoint and conservatively rejects a result
+close to the buffer limit. The native returns bytes written, not the
+untruncated source size. Truncation does not split valid UTF-8 characters.
+
+See [Compose secrets](https://docs.docker.com/compose/how-tos/use-secrets/) and
+[systemd.exec](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#Credentials)
+for the launcher-specific behavior.
 
 ## Scope and trust
 
