@@ -78,6 +78,8 @@ binary.sources = [
   'CFlagManager.cpp',
   'datastructs.cpp',
   'trie_natives.cpp',
+  'entity_data.c',
+  'entity_data_natives.cpp',
   'CDataPack.cpp',
   'datapacks.cpp',
   'stackstructs.cpp',

@@ -352,6 +352,8 @@ md -p JIT 2&gt;NUL
     <ClCompile Include="..\strptime.cpp" />
     <ClCompile Include="..\textparse.cpp" />
     <ClCompile Include="..\trie_natives.cpp" />
+    <ClCompile Include="..\entity_data.c" />
+    <ClCompile Include="..\entity_data_natives.cpp" />
     <ClCompile Include="..\util.cpp" />
     <ClCompile Include="..\vault.cpp" />
     <ClCompile Include="..\vector.cpp" />
@@ -442,6 +444,7 @@ md -p JIT 2&gt;NUL
     <ClInclude Include="..\optimizer.h" />
     <ClInclude Include="..\textparse.h" />
     <ClInclude Include="..\trie_natives.h" />
+    <ClInclude Include="..\entity_data.h" />
     <ClInclude Include="..\..\public\sdk\amxxmodule.h" />
     <ClInclude Include="..\..\public\sdk\moduleconfig.h" />
   </ItemGroup>

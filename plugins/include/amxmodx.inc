@@ -3451,5 +3451,92 @@ native AutoExecConfig(bool:autoCreate = true, const name[] = "", const folder[] 
  */
 native RequestFrame(const callback[], any:data = 0);
 
+/**
+ * Stores a Pawn cell (integer, bool or Float) in a live entity.
+ *
+ * @note Keys are case-sensitive, private to the calling plugin, and 1 to 63
+ *       bytes long. Use an unpacked string as the key. Setting a key replaces
+ *       its previous value, including a value of another type.
+ * @note Data follows the lifetime of the edict, not just its index. It does
+ *       not survive removal, reconnect, plugin unload or map change. A player
+ *       death/respawn does not end the edict's lifetime. Worldspawn is excluded.
+ * @param entity        Live entity index
+ * @param key           Plugin-local key
+ * @param value         Cell to copy
+ * @return              True on success, false on invalid input or allocation failure
+ */
+native bool:entity_data_set(entity, const key[], any:value);
+
+/**
+ * Reads a stored cell without changing the output on failure.
+ *
+ * @param entity        Live entity index
+ * @param key           Plugin-local key
+ * @param value         Receives the cell; use the same tag as the stored value
+ * @return              True if a cell was read, false otherwise
+ */
+native bool:entity_data_get(entity, const key[], &any:value);
+
+/**
+ * Stores a copy of an unpacked string (up to 1023 bytes, excluding the terminator).
+ *
+ * @param entity        Live entity index
+ * @param key           Plugin-local key
+ * @param value         String to copy; may be empty
+ * @return              True on success, false otherwise
+ */
+native bool:entity_data_set_string(entity, const key[], const value[]);
+
+/**
+ * Copies a stored string, including its terminator. Does not truncate it.
+ *
+ * @param entity        Live entity index
+ * @param key           Plugin-local key
+ * @param output        Destination buffer; unchanged on failure
+ * @param maxlen        Maximum string length, excluding terminator (charsmax)
+ * @return              True if a string was copied, false otherwise
+ */
+native bool:entity_data_get_string(entity, const key[], output[], maxlen);
+
+/**
+ * Stores a copy of a one-dimensional Pawn array, such as a Float vector.
+ *
+ * @param entity        Live entity index
+ * @param key           Plugin-local key
+ * @param values        Cells to copy
+ * @param count         Number of cells (1 to 1024)
+ * @return              True on success, false otherwise
+ */
+native bool:entity_data_set_array(entity, const key[], const any:values[], count);
+
+/**
+ * Copies a stored array in full; does not truncate or fill unused cells.
+ *
+ * @param entity        Live entity index
+ * @param key           Plugin-local key
+ * @param output        Destination buffer; unchanged on failure
+ * @param capacity      Available cells in output
+ * @return              Number of copied cells, or 0 on failure
+ */
+native entity_data_get_array(entity, const key[], any:output[], capacity);
+
+/**
+ * Checks if the calling plugin has any value stored for this key.
+ *
+ * @param entity        Live entity index
+ * @param key           Plugin-local key
+ * @return              True if the key exists, false otherwise
+ */
+native bool:entity_data_exists(entity, const key[]);
+
+/**
+ * Removes one key owned by the calling plugin.
+ *
+ * @param entity        Live entity index
+ * @param key           Plugin-local key
+ * @return              True if a key was removed, false otherwise
+ */
+native bool:entity_data_remove(entity, const key[]);
+
 // Always keep this at the bottom of this file
 #include <message_stocks>

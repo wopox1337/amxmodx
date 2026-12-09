@@ -22,6 +22,7 @@
 #include "CFlagManager.h"
 #include <amxmodx_version.h>
 #include "trie_natives.h"
+#include "entity_data.h"
 #include "CDataPack.h"
 #include "textparse.h"
 #include "CvarManager.h"
@@ -790,6 +791,7 @@ void C_ServerDeactivate_Post()
 	ClearMenus();
 	g_vault.clear();
 	g_xvars.clear();
+	EntityDataMapEnd();
 	g_plugins.clear();
 	g_langMngr.Clear();
 
@@ -923,6 +925,8 @@ BOOL C_ClientConnect(edict_t *pEntity, const char *pszName, const char *pszAddre
 {
 	CPlayer* pPlayer = GET_PLAYER_POINTER(pEntity);
 
+	EntityDataClientReset(pPlayer->index);
+
 	if(executeForwards(FF_ClientConnectEx, static_cast<cell>(pPlayer->index), pszName, pszAddress, prepareCharArray(szRejectReason, 128, true)))
 		RETURN_META_VALUE(MRES_SUPERCEDE, FALSE);
 
@@ -957,6 +961,8 @@ void C_ClientDisconnect(edict_t *pEntity)
 	{
 		executeForwards(FF_ClientRemove, static_cast<cell>(pPlayer->index), FALSE, const_cast<char*>(""));
 	}
+	if (!wasDisconnecting)
+		EntityDataClientReset(pPlayer->index);
 
 	RETURN_META(MRES_IGNORED);
 }
@@ -994,6 +1000,7 @@ void SV_DropClient_PostHook(CPlayer *pPlayer, qboolean crash, const char *buffer
 	{
 		pPlayer->Disconnect();
 		executeForwards(FF_ClientRemove, pPlayer->index, TRUE, buffer);
+		EntityDataClientReset(pPlayer->index);
 	}
 }
 
@@ -1064,6 +1071,7 @@ void C_ClientUserInfoChanged_Post(edict_t *pEntity, char *infobuffer)
 	{
 		pPlayer->name =name;			//	Make sure player have name up to date
 	} else if (pPlayer->IsBot()) {
+		EntityDataClientReset(pPlayer->index);
 		pPlayer->Connect(name, "127.0.0.1"/*CVAR_GET_STRING("net_address")*/);
 
 		executeForwards(FF_ClientConnect, static_cast<cell>(pPlayer->index));
@@ -1255,6 +1263,8 @@ void C_ClientCommand(edict_t *pEntity)
 
 void C_StartFrame_Post(void)
 {
+	EntityDataFrame();
+
 	if (g_auth_time < gpGlobals->time)
 	{
 		g_auth_time = gpGlobals->time + 0.7f;
@@ -1796,6 +1806,7 @@ C_DLLEXPORT	int	Meta_Detach(PLUG_LOADTIME now, PL_UNLOAD_REASON	reason)
 	ClearMenus();
 	g_vault.clear();
 	g_xvars.clear();
+	EntityDataMapEnd();
 	g_plugins.clear();
 	g_langMngr.Clear();
 

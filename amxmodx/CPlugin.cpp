@@ -9,6 +9,7 @@
 
 #include "amxmodx.h"
 #include "CPlugin.h"
+#include "entity_data.h"
 #include "CForward.h"
 #include "amx.h"
 #include "natives.h"
@@ -343,6 +344,7 @@ CPluginMngr::CPlugin::CPlugin(int i, const char* p, const char* n, char* e, size
 
 CPluginMngr::CPlugin::~CPlugin()
 {
+	EntityDataPluginUnload(&amx);
 	unload_amxscript(&amx, &code);
 }
 
