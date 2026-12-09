@@ -29,7 +29,8 @@ edicts the engine does not expose through `INDEXENT` are not supported.
   32-bit tests invoking the actual registered C++ native adapters against a small
   fake engine and AMX address resolver. Requires a multilib compiler on Linux;
   set `TEST_RUNNER` to an i386 launcher if needed.
-- Compile `entity_data_peer.sma` and `entity_data_smoke.sma` with the current
+- Compile `plugins/testsuite/entity_data_peer.sma` and
+  `plugins/testsuite/entity_data_test.sma` with the current
   repository includes. On an isolated GoldSrc server with the rebuilt core and
   Engine module, list both compiled plugins in `plugins.ini` (peer first).
   Use a quiet test map and look for `ENTITY_DATA_SMOKE: PASS` in the console.
