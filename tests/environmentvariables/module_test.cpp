@@ -111,6 +111,10 @@ int main(int argc, char **argv)
 	assert(query(&version, &info) == AMXX_OK);
 	assert(!strcmp(info.library, "environmentvariables"));
 	assert(attach(Request) == AMXX_OK && natives);
+	int nativeCount = 0;
+	while (natives[nativeCount].name)
+		++nativeCount;
+	assert(nativeCount == 4);
 
 	const char *key = "AMXX_ENV_MODULE_ABI_TEST";
 	Text(0, key);
@@ -122,62 +126,62 @@ int main(int argc, char **argv)
 	cell write[] = {4 * width, 0, 50 * width, 1, 200 * width};
 	cell clear[] = {2 * width, 0, 200 * width};
 	Poke(100, 91);
-	assert(!Invoke("EnvironmentVariableExists", exists));
-	assert(Invoke("GetEnvironmentVariable", read) == 0 && Peek(100) == 0);
+	assert(!Invoke("environment_variable_exists", exists));
+	assert(Invoke("get_environment_variable", read) == 0 && Peek(100) == 0);
 
 	assert(setenv(key, "from-host", 1) == 0);
-	assert(Invoke("EnvironmentVariableExists", exists));
-	assert(Invoke("GetEnvironmentVariable", read) == 9);
+	assert(Invoke("environment_variable_exists", exists));
+	assert(Invoke("get_environment_variable", read) == 9);
 	ExpectText(100, "from-host");
 
 	Text(50, "");
-	assert(Invoke("SetEnvironmentVariable", write) == 0 && Peek(200) == 0);
-	assert(Invoke("EnvironmentVariableExists", exists));
+	assert(Invoke("set_environment_variable", write) == 0 && Peek(200) == 0);
+	assert(Invoke("environment_variable_exists", exists));
 	assert(!strcmp(getenv(key), ""));
-	assert(Invoke("GetEnvironmentVariable", read) == 0 && Peek(100) == 0);
+	assert(Invoke("get_environment_variable", read) == 0 && Peek(100) == 0);
 
 	Text(50, "A\xC3\xA9");
 	write[3] = 0;
-	assert(Invoke("SetEnvironmentVariable", write) == 0 && Peek(200) == 0);
+	assert(Invoke("set_environment_variable", write) == 0 && Peek(200) == 0);
 	assert(!strcmp(getenv(key), ""));
 	write[3] = 1;
-	assert(Invoke("SetEnvironmentVariable", write) == 0 && Peek(200) == 0);
+	assert(Invoke("set_environment_variable", write) == 0 && Peek(200) == 0);
 	assert(!strcmp(getenv(key), "A\xC3\xA9"));
 	read[3] = 2;
-	assert(Invoke("GetEnvironmentVariable", read) == 1);
+	assert(Invoke("get_environment_variable", read) == 1);
 	ExpectText(100, "A");
 	read[3] = 3;
-	assert(Invoke("GetEnvironmentVariable", read) == 3);
+	assert(Invoke("get_environment_variable", read) == 3);
 	ExpectText(100, "A\xC3\xA9");
 
 	// Respect VM memory regions; invalid output doesn't clobber adjacent cells.
 	Poke(255, 7);
 	read[2] = 255 * width;
 	read[3] = 1;
-	assert(Invoke("GetEnvironmentVariable", read) == 0 && Peek(255) == 7);
+	assert(Invoke("get_environment_variable", read) == 0 && Peek(255) == 7);
 	read[3] = 0;
-	assert(Invoke("GetEnvironmentVariable", read) == 0 && Peek(255) == 0);
+	assert(Invoke("get_environment_variable", read) == 0 && Peek(255) == 0);
 	read[2] = 500 * width;
 	read[3] = 3;
-	assert(Invoke("GetEnvironmentVariable", read) == 3);
+	assert(Invoke("get_environment_variable", read) == 3);
 	ExpectText(500, "A\xC3\xA9");
 	read[2] = 100 * width + 1;
-	assert(Invoke("GetEnvironmentVariable", read) == 0);
+	assert(Invoke("get_environment_variable", read) == 0);
 	read[2] = 100 * width;
 	read[3] = -1;
-	assert(Invoke("GetEnvironmentVariable", read) == 0);
+	assert(Invoke("get_environment_variable", read) == 0);
 
 	Text(0, "a=b");
-	assert(Invoke("SetEnvironmentVariable", write) == -1 && Peek(200) == EINVAL);
-	assert(Invoke("UnSetEnvironmentVariable", clear) == -1 && Peek(200) == EINVAL);
+	assert(Invoke("set_environment_variable", write) == -1 && Peek(200) == EINVAL);
+	assert(Invoke("unset_environment_variable", clear) == -1 && Peek(200) == EINVAL);
 	read[3] = 10;
-	assert(Invoke("GetEnvironmentVariable", read) == 0 && Peek(100) == 0);
-	assert(!Invoke("EnvironmentVariableExists", exists));
+	assert(Invoke("get_environment_variable", read) == 0 && Peek(100) == 0);
+	assert(!Invoke("environment_variable_exists", exists));
 
 	Text(0, key);
-	assert(Invoke("UnSetEnvironmentVariable", clear) == 0 && Peek(200) == 0);
-	assert(Invoke("UnSetEnvironmentVariable", clear) == 0 && Peek(200) == 0);
-	assert(!getenv(key) && !Invoke("EnvironmentVariableExists", exists));
+	assert(Invoke("unset_environment_variable", clear) == 0 && Peek(200) == 0);
+	assert(Invoke("unset_environment_variable", clear) == 0 && Peek(200) == 0);
+	assert(!getenv(key) && !Invoke("environment_variable_exists", exists));
 	assert(detach() == AMXX_OK);
 	assert(dlclose(library) == 0);
 	puts("environmentvariables: compiled module ABI tests passed");

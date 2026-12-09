@@ -6,11 +6,21 @@ module. When autoloading is disabled, add `environmentvariables` to
 `addons/amxmodx/configs/modules.ini`. No ReAPI, Metamod hooks, or Pawn helper
 plugin is required.
 
-The three original native names and status conventions from the [standalone
-EnvironmentVariables module](https://github.com/wopox1337/EnvironmentVariables)
-are retained. The module replaces that binary; do not install both. The new
-`EnvironmentVariableExists()` distinguishes an empty variable from a missing
-one. The implementation uses the AMXX module SDK and a small native C backend.
+This module uses the AMXX module SDK and a small native C backend. The native
+names follow the AMX Mod X convention. The behavior of get, set, and unset
+follows the [standalone EnvironmentVariables module](https://github.com/wopox1337/EnvironmentVariables).
+The new `environment_variable_exists()` distinguishes an empty variable
+from a missing one.
+
+When migrating from that standalone module, use these names and recompile
+your plugins. Do not install both module binaries.
+
+| Standalone native | AMX Mod X native |
+| --- | --- |
+| `GetEnvironmentVariable` | `get_environment_variable` |
+| `SetEnvironmentVariable` | `set_environment_variable` |
+| `UnSetEnvironmentVariable` | `unset_environment_variable` |
+
 
 ## Why a native module?
 
@@ -77,7 +87,7 @@ not reload the environment of an existing process.
 public plugin_init()
 {
     new host[256];
-    new length = GetEnvironmentVariable("AMXX_MYPLUGIN_DB_HOST",
+    new length = get_environment_variable("AMXX_MYPLUGIN_DB_HOST",
         host, charsmax(host));
     if (!length || length >= charsmax(host) - 3)
     {
@@ -112,5 +122,5 @@ for the launcher-specific behavior.
   observe an older value. Names are case-insensitive on Windows and
   case-sensitive on POSIX. On POSIX, read/write access is not synchronized
   with native extensions changing the environment on other threads.
-- An empty string is a present value; call `UnSetEnvironmentVariable` to
+- An empty string is a present value; call `unset_environment_variable` to
   delete it. With `overwrite = false`, a present empty value is preserved too.

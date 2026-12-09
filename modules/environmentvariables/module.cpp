@@ -113,10 +113,10 @@ static cell AMX_NATIVE_CALL UnsetVariable(AMX *amx, cell *params)
 
 static AMX_NATIVE_INFO EnvironmentNatives[] =
 {
-	{ "GetEnvironmentVariable",    GetVariable },
-	{ "EnvironmentVariableExists", VariableExists },
-	{ "SetEnvironmentVariable",    SetVariable },
-	{ "UnSetEnvironmentVariable",  UnsetVariable },
+	{ "get_environment_variable",    GetVariable },
+	{ "environment_variable_exists", VariableExists },
+	{ "set_environment_variable",    SetVariable },
+	{ "unset_environment_variable",  UnsetVariable },
 	{ nullptr,                      nullptr }
 };
 

@@ -28,7 +28,7 @@
 /**
  * Copies a variable from the server process environment to a writable buffer.
  *
- * @note Use EnvironmentVariableExists() to distinguish a missing variable from
+ * @note Use environment_variable_exists() to distinguish a missing variable from
  *       an empty value. Windows uses a case-insensitive Unicode environment;
  *       on POSIX names are case-sensitive and values are read as bytes.
  * @note The result is truncated to fit. Truncation does not split a valid
@@ -44,7 +44,7 @@
  * @return              Number of bytes copied, 0 if none. An invalid output
  *                      address or length is rejected without a write.
  */
-native GetEnvironmentVariable(const name[], buffer[], buffLength);
+native get_environment_variable(const name[], buffer[], buffLength);
 
 /**
  * Checks if the server process environment has a readable variable.
@@ -54,7 +54,7 @@ native GetEnvironmentVariable(const name[], buffer[], buffLength);
  * @return              True if readable and present, even if its value is empty.
  *                      False if missing, invalid or unreadable.
  */
-native bool:EnvironmentVariableExists(const name[]);
+native bool:environment_variable_exists(const name[]);
 
 /**
  * Sets a variable for the running server process only.
@@ -71,7 +71,7 @@ native bool:EnvironmentVariableExists(const name[]);
  *
  * @return              0 on success, -1 on failure
  */
-native SetEnvironmentVariable(const name[], const value[], bool:overwrite, &_error = 0);
+native set_environment_variable(const name[], const value[], bool:overwrite, &_error = 0);
 
 /**
  * Removes a variable from the running server process environment only.
@@ -82,4 +82,4 @@ native SetEnvironmentVariable(const name[], const value[], bool:overwrite, &_err
  *
  * @return              0 on success (including a missing variable), -1 on failure
  */
-native UnSetEnvironmentVariable(const name[], &_error = 0);
+native unset_environment_variable(const name[], &_error = 0);
