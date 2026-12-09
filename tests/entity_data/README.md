@@ -21,21 +21,6 @@ also have explicit connect/disconnect cleanup; a death or respawn alone does
 not remove data. Unloaded plugins and maps release their data. Worldspawn and
 edicts the engine does not expose through `INDEXENT` are not supported.
 
-## Check API availability
-
-`ENTITY_DATA_API_VERSION` is defined by the compile-time include (initially
-1). Guard optional code with `#if defined ENTITY_DATA_API_VERSION`; a build
-against earlier SDK headers can then omit the entire feature.
-
-On the server, `entity_data_api_version()` returns the API version implemented
-by the running AMXX core, independent of the header used to compile the
-plugin. A binary that should also load on earlier cores needs a narrowly
-scoped `set_native_filter()` during `plugin_natives()`. See the
-[optional plugin test](../../plugins/testsuite/entity_data_optional_test.sma):
-it watches for exactly the natives it imports, never calls a missing native,
-and leaves unrelated missing natives and attempted calls as errors. Merge
-the check into your existing native filter if your plugin already has one.
-
 ## Run
 
 - `tests/entity_data/run.sh`: portable C store tests. With GCC/Clang, rerun with
@@ -52,11 +37,5 @@ the check into your existing native filter if your plugin already has one.
   Repeat after `changelevel`. A busy map can allocate the freed slot before
   the test can reuse it; the fixture reports that as inconclusive rather than
   reporting success without exercising index reuse.
-
-- Compile `plugins/testsuite/entity_data_optional_test.sma` with the updated
-  include. Load the same plugin on both the updated and an older stock AMXX
-  core: expect `ENTITY_DATA_OPTIONAL: available` and
-  `ENTITY_DATA_OPTIONAL: fallback`, respectively. Compile once against the
-  older stock include to exercise the compile-time fallback.
 
 Do not deploy the smoke plugins to a live game server.

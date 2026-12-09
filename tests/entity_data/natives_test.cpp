@@ -69,7 +69,6 @@ int main()
 	const cell heap_end = a.vm.hea - sizeof(cell);
 	const cell stack_end = a.vm.stp - sizeof(cell);
 
-	assert(a.call("entity_data_api_version", 0, 0) == 1);
 	assert(!a.call("entity_data_set", 0, 3, 10));
 	assert(!a.call("entity_data_set", -1, 3, 10));
 	assert(!a.call("entity_data_set", 16, 3, 10));

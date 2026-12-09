@@ -2,10 +2,6 @@
 #include <amxmisc>
 #include <engine>
 
-#if !defined ENTITY_DATA_API_VERSION
-	#error Entity Data API is required for this test
-#endif
-
 new g_RemovedIndex;
 
 public plugin_init()
@@ -22,8 +18,7 @@ public RunEntityDataSmoke()
 	new Float:out[4] = {1.0, 1.0, 1.0, 8.0};
 	new text[16];
 
-	if (entity_data_api_version() != ENTITY_DATA_API_VERSION
-		|| !ent
+	if (!ent
 		|| entity_data_get(ent, "missing", value) || value != 99
 		|| !entity_data_set(ent, "value", 0)
 		|| !entity_data_exists(ent, "value")

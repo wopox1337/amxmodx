@@ -218,15 +218,8 @@ static cell AMX_NATIVE_CALL entity_data_remove(AMX *amx, cell *params)
 	       EntityDataRemove(&g_EntityData, key.index, key.serial, amx, key.name);
 }
 
-// native entity_data_api_version();
-static cell AMX_NATIVE_CALL EntityDataAPIVersion(AMX *amx, cell *params)
-{
-	return 1;
-}
-
 AMX_NATIVE_INFO g_EntityDataNatives[] =
 {
-	{"entity_data_api_version", EntityDataAPIVersion},
 	{"entity_data_set", entity_data_set},
 	{"entity_data_get", entity_data_get},
 	{"entity_data_set_string", entity_data_set_string},
