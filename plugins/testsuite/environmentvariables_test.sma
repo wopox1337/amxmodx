@@ -8,7 +8,7 @@
 //     https://alliedmods.net/amxmodx-license
 
 #include <amxmodx>
-#include <EnvironmentVariables>
+#include <environmentvariables>
 
 public plugin_init()
 {

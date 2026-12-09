@@ -1,7 +1,7 @@
 # Environment Variables
 
 A standard AMX Mod X module for the environment of the running server process.
-`#include <EnvironmentVariables>` registers a dependency and autoloads the
+`#include <environmentvariables>` registers a dependency and autoloads the
 module. When autoloading is disabled, add `environmentvariables` to
 `addons/amxmodx/configs/modules.ini`. No ReAPI, Metamod hooks, or Pawn helper
 plugin is required.
@@ -35,6 +35,12 @@ development and production at different services at startup. There is no need
 to rebuild the image, edit the Pawn source, or keep a different plugin config
 for each instance. This works with Docker, a systemd unit, a shell script, or a
 hosting panel that can set the environment of the server process.
+
+If a plugin already exposes a suitable ConVar, passing it on the command line
+or using `+exec` with a mounted config is a valid alternative. The module
+is useful when the deployment already provides process-wide settings, or
+when you do not want to expose a setting as a ConVar. The environment is
+not inherently private; use the credential-file pattern below for secrets.
 
 ## Docker Compose
 
@@ -82,7 +88,7 @@ not reload the environment of an existing process.
 
 ```pawn
 #include <amxmodx>
-#include <EnvironmentVariables>
+#include <environmentvariables>
 
 public plugin_init()
 {
