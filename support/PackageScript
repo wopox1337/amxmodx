@@ -311,6 +311,7 @@ scripting_files = [
   'include/engine.inc',
   'include/engine_const.inc',
   'include/engine_stocks.inc',
+  'include/environmentvariables.inc',
   'include/esf.inc',
   'include/esf_const.inc',
   'include/fakemeta.inc',
