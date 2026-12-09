@@ -111,8 +111,15 @@ static cell AMX_NATIVE_CALL UnsetVariable(AMX *amx, cell *params)
 	return error ? -1 : 0;
 }
 
+// native envvars_api_version();
+static cell AMX_NATIVE_CALL GetAPIVersion(AMX *amx, cell *params)
+{
+	return 1;
+}
+
 static AMX_NATIVE_INFO EnvironmentNatives[] =
 {
+	{ "envvars_api_version",          GetAPIVersion },
 	{ "get_environment_variable",    GetVariable },
 	{ "environment_variable_exists", VariableExists },
 	{ "set_environment_variable",    SetVariable },

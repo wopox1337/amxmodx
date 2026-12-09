@@ -1,10 +1,11 @@
 # Environment Variables
 
 A standard AMX Mod X module for the environment of the running server process.
-`#include <environmentvariables>` registers a dependency and autoloads the
-module. When autoloading is disabled, add `environmentvariables` to
-`addons/amxmodx/configs/modules.ini`. No ReAPI, Metamod hooks, or Pawn helper
-plugin is required.
+`#include <amxmodx>` provides the API declarations. No separate include is
+required. AMXX autoloads the module when a plugin actually uses a native;
+plugins that do not use it have no dependency. If autoloading is disabled,
+add `environmentvariables` to `addons/amxmodx/configs/modules.ini`. No ReAPI,
+Metamod hooks, or Pawn helper plugin is required.
 
 This module uses the AMXX module SDK and a small native C backend. The native
 names follow the AMX Mod X convention. The behavior of get, set, and unset
@@ -12,8 +13,9 @@ follows the [standalone EnvironmentVariables module](https://github.com/wopox133
 The new `environment_variable_exists()` distinguishes an empty variable
 from a missing one.
 
-When migrating from that standalone module, use these names and recompile
-your plugins. Do not install both module binaries.
+When migrating from that standalone module, include only `amxmodx`, use these names and recompile
+your plugins. Error constants now use the module namespace (`ENVVARS_EINVAL`,
+`ENVVARS_ENOMEM`). Do not install both module binaries.
 
 | Standalone native | AMX Mod X native |
 | --- | --- |
@@ -21,6 +23,29 @@ your plugins. Do not install both module binaries.
 | `SetEnvironmentVariable` | `set_environment_variable` |
 | `UnSetEnvironmentVariable` | `unset_environment_variable` |
 
+
+## Check API availability
+
+- At compile time, check `defined ENVVARS_API_VERSION`, then compare the value
+  with the minimum version your plugin needs (initially 1). On a stock SDK
+  without this API, the macro is undefined and optional code can be omitted.
+- On the server, `envvars_api_version()` reports the version of the loaded
+  module. The compiler constant cannot tell you whether the server is using
+  the same build. `environment_variable_exists()` checks a variable, not
+  the module.
+- A required module is still the default. For an optional dependency, put
+  `#define AMXX_ENVVARS_OPTIONAL` before the include. Optional mode does not
+  autoload the module; list `environmentvariables` in `modules.ini` on
+  servers that should use the feature.
+
+See the [optional plugin test](../../plugins/testsuite/environmentvariables_optional_test.sma).
+It detects missing natives through `set_native_filter()` in `plugin_natives()`,
+then checks the runtime version without calling any unresolved native. If your
+plugin already has a native filter, combine the checks in that filter. Add
+each optional native your plugin actually imports to the exact-name check,
+and leave unrelated missing natives and attempted calls (`trap != 0`) as
+errors. Do not treat `LibraryExists()` alone as proof that the API exists;
+an older binary may advertise the same library name.
 
 ## Why a native module?
 
@@ -88,7 +113,6 @@ not reload the environment of an existing process.
 
 ```pawn
 #include <amxmodx>
-#include <environmentvariables>
 
 public plugin_init()
 {

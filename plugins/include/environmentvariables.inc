@@ -12,18 +12,32 @@
 #endif
 #define _environment_variables
 
-#pragma reqlib environmentvariables
-#if !defined AMXMODX_NOAUTOLOAD
-	#pragma loadlib environmentvariables
+#define ENVVARS_API_VERSION 1
+
+// The compiler emits the library dependency only if an imported native
+// is used. Do not use reqlib/loadlib here: amxmodx.inc also includes this file.
+#if !defined AMXX_ENVVARS_OPTIONAL && !defined AMXMODX_NOAUTOLOAD
+	#pragma library environmentvariables
 #endif
 
-// Kept for source compatibility with the standalone EnvironmentVariables module.
-#if !defined EINVAL
-	#define EINVAL 22
-#endif
-#if !defined ENOMEM
-	#define ENOMEM 12
-#endif
+/**
+ * Returns the API version implemented by the loaded Environment Variables module.
+ *
+ * @note ENVVARS_API_VERSION describes the include at compile time. This native
+ *       describes the loaded module, not the include. A lower value means the
+ *       runtime is older than the API you compiled against.
+ * @note If the module or this native may be absent, define AMXX_ENVVARS_OPTIONAL
+ *       before including amxmodx.inc and use set_native_filter() in plugin_natives()
+ *       to detect missing natives before calling them. Optional mode does not
+ *       autoload the module.
+ *
+ * @return              API version, starting at 1
+ */
+native envvars_api_version();
+
+// A subset of the portable errno values exposed by this API.
+#define ENVVARS_EINVAL 22
+#define ENVVARS_ENOMEM 12
 
 /**
  * Copies a variable from the server process environment to a writable buffer.

@@ -16,3 +16,13 @@
   load it with the module on an isolated GoldSrc test server and look for the
   line `ENVIRONMENTVARIABLES_SMOKE: PASS`. It only touches a dedicated
   disposable test variable and cleans up on success or failure.
+
+- Compile `plugins/testsuite/environmentvariables_optional_test.sma` with the
+  new include. Load the same plugin with and without the module in
+  `modules.ini`: expect `ENVVARS_OPTIONAL: available` and
+  `ENVVARS_OPTIONAL: fallback`, respectively. Compile once with the stock
+  SDK (without the API) to exercise the compile-time fallback.
+- Compile `plugins/testsuite/environmentvariables_unused_test.sma` against
+  the new SDK. It includes `amxmodx` but never calls an env native. Load it
+  with the module absent and expect `NO_ENV_DEPENDENCY: PASS`: simply
+  including `amxmodx` must not create a module dependency.
