@@ -22,8 +22,12 @@ Capture active, queued;
 enum State { Empty, Ready, Stop };
 std::atomic<int> state{Empty};
 bool worker_started;
-uint64_t threshold_us;
-char path[1024];
+uint64_t threshold_us, watchdog_us;
+std::atomic_flag breadcrumb_lock = ATOMIC_FLAG_INIT;
+Hang breadcrumb;
+uint32_t active_token;
+uint32_t parents[kCapacity];
+char path[1024], hang_path[sizeof(path) + 10];
 Unsubscribe unsubscribe;
 #ifdef _WIN32
 HANDLE worker;
@@ -31,16 +35,17 @@ HANDLE worker;
 pthread_t worker;
 #endif
 
-bool save(const Capture& capture)
+template<class Record>
+bool save(const char* output, const Record& capture)
 {
-	char temp[sizeof(path) + 32];
+	char temp[sizeof(hang_path) + 32];
 #ifdef _WIN32
 	// The output directory ACL must restrict who can read traces.
-	snprintf(temp, sizeof(temp), "%s.tmp.%lu", path,
+	snprintf(temp, sizeof(temp), "%s.tmp.%lu", output,
 	         static_cast<unsigned long>(GetCurrentProcessId()));
 	FILE* file = fopen(temp, "wbx");
 #else
-	snprintf(temp, sizeof(temp), "%s.tmp.XXXXXX", path);
+	snprintf(temp, sizeof(temp), "%s.tmp.XXXXXX", output);
 	const int fd = mkstemp(temp);
 	if (fd == -1)
 		return false;
@@ -56,13 +61,57 @@ bool save(const Capture& capture)
 	const bool ok = capture.write(file);
 	const bool closed = fclose(file) == 0;
 #ifdef _WIN32
-	if (ok && closed && MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING))
+	if (ok && closed && MoveFileExA(temp, output, MOVEFILE_REPLACE_EXISTING))
 #else
-	if (ok && closed && rename(temp, path) == 0)
+	if (ok && closed && rename(temp, output) == 0)
 #endif
 		return true;
 	remove(temp);
 	return false;
+}
+
+uint64_t wallTime()
+{
+	return std::chrono::duration_cast<std::chrono::milliseconds>(
+		std::chrono::system_clock::now().time_since_epoch()).count();
+}
+
+uint64_t steadyTime()
+{
+	return std::chrono::duration_cast<std::chrono::microseconds>(
+		std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// The writer only copies a snapshot while holding this flag. The game thread
+// never waits: a missed update can make the report stale, so it is a breadcrumb,
+// not a stack trace or proof of the cause.
+void publishBreadcrumb()
+{
+	if (!watchdog_us || breadcrumb_lock.test_and_set(std::memory_order_acquire))
+		return;
+	breadcrumb.frame_start = active.start;
+	breadcrumb.in_span = active_token != 0;
+	if (active_token)
+		breadcrumb.span = active.spans[active_token - 1];
+	breadcrumb_lock.clear(std::memory_order_release);
+}
+
+void checkHeartbeat(uint64_t& reported)
+{
+	if (!watchdog_us || breadcrumb_lock.test_and_set(std::memory_order_acquire))
+		return;
+	Hang sample = breadcrumb;
+	breadcrumb_lock.clear(std::memory_order_release);
+	if (!sample.frame_start || sample.frame_start == reported)
+		return;
+	sample.detected = steadyTime();
+	if (sample.detected < sample.frame_start ||
+	    sample.detected - sample.frame_start < watchdog_us)
+		return;
+	sample.unix_ms = wallTime();
+	if (!save(hang_path, sample))
+		fprintf(stderr, "[PROFILER] Cannot write heartbeat-timeout breadcrumb\n");
+	reported = sample.frame_start;
 }
 
 #ifdef _WIN32
@@ -71,6 +120,7 @@ unsigned __stdcall run(void*)
 void* run(void*)
 #endif
 {
+	uint64_t reported = 0;
 	for (;;)
 	{
 		const auto status = state.load(std::memory_order_acquire);
@@ -78,10 +128,11 @@ void* run(void*)
 			return 0;
 		if (status == Ready)
 		{
-			if (!save(queued))
+			if (!save(path, queued))
 				fprintf(stderr, "[PROFILER] Cannot write slow-frame trace\n");
 			state.store(Empty, std::memory_order_release);
 		}
+		checkHeartbeat(reported);
 #ifdef _WIN32
 		Sleep(20);
 #else
@@ -96,8 +147,7 @@ void boundary(uint64_t now)
 	    state.load(std::memory_order_acquire) == Empty)
 	{
 		active.finish = now;
-		active.unix_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-			std::chrono::system_clock::now().time_since_epoch()).count();
+		active.unix_ms = wallTime();
 		queued.start = active.start;
 		queued.finish = active.finish;
 		queued.unix_ms = active.unix_ms;
@@ -107,21 +157,37 @@ void boundary(uint64_t now)
 		state.store(Ready, std::memory_order_release);
 	}
 	active.reset(now);
+	active_token = 0;
+	publishBreadcrumb();
 }
 
 void reset()
 {
 	active.reset(0);
+	active_token = 0;
+	publishBreadcrumb();
 }
 
 uint32_t begin(Kind kind, const char* plugin, const char* symbol, int index, uint64_t now)
 {
-	return active.add(kind, plugin, symbol, index, now);
+	const uint32_t token = active.add(kind, plugin, symbol, index, now);
+	if (watchdog_us && token)
+	{
+		parents[token - 1] = active_token;
+		active_token = token;
+		publishBreadcrumb();
+	}
+	return token;
 }
 
 void end(uint32_t token, uint64_t now, int error)
 {
 	active.close(token, now, error);
+	if (watchdog_us && token && token == active_token)
+	{
+		active_token = parents[token - 1];
+		publishBreadcrumb();
+	}
 }
 
 const Observer observer{boundary, reset, begin, end};
@@ -178,6 +244,19 @@ void OnAmxxAttach()
 		return;
 	}
 	strcpy(path, output);
+	snprintf(hang_path, sizeof(hang_path), "%s.hang.json", path);
+	watchdog_us = 0;
+	const char* watchdog = getenv("AMXX_PROFILER_HANG_MS");
+	if (watchdog && *watchdog)
+	{
+		errno = 0;
+		const long maxGap = strtol(watchdog, &tail, 10);
+		if (errno || *tail || maxGap < 40 || maxGap > 600000)
+			MF_Log("AMXX_PROFILER_HANG_MS must be between 40 and 600000; watchdog disabled");
+		else
+			watchdog_us = static_cast<uint64_t>(maxGap) * 1000;
+	}
+	reset();
 	threshold_us = static_cast<uint64_t>(limit) * 1000;
 	state.store(Empty, std::memory_order_relaxed);
 #ifdef _WIN32
@@ -204,5 +283,6 @@ void OnAmxxDetach()
 {
 	if (unsubscribe)
 		unsubscribe(&observer);
+	reset();
 	stopWorker();
 }

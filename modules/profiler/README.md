@@ -44,11 +44,19 @@ does not require or depend on GoldSrc Alloy or ReHLDS.
   configured trace path and the Grafana server label) and match the trace's
   top-level `unix_end_ms` UTC timestamp to the Grafana spike. This is a time
   correlation, **not an exact shared frame ID**. No trace data goes to Alloy.
-- This version records only an interval that ends. It does **not** capture a
-  permanent stall, crash, or VM/native stack while the game thread is stuck.
-  Such cases need an out-of-thread watchdog or external stack capture.
+- To diagnose intervals that **never finish**, optionally set
+  `AMXX_PROFILER_HANG_MS=1000`. The background thread watches for missing
+  AMXX frame heartbeats and atomically writes `slow-frame.json.hang.json`
+  once per stalled interval. This report is separate from the slow-frame
+  timeline and can be saved before the game thread returns. It contains the
+  last observed open Pawn or native call (or `null` if there was none).
+  The game thread never waits for the writer; an update can be skipped, so
+  this is a breadcrumb, **not** a stack, proof of cause, or crash dump.
+  Loading/map changes or an intentionally paused server can also delay
+  callbacks. A process stopped or killed entirely requires external diagnostics.
 
 Test the overhead under representative load before production use. When
 enabled, the core takes timestamps and copies labels for each recorded
-entry/native even on frames that never cross the threshold. No network
+entry/native even on frames that never cross the threshold. The optional
+hang watchdog also copies an active-call breadcrumb at entry and exit. No network
 listener, plugin arguments or game state are recorded.

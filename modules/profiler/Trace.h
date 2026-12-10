@@ -13,6 +13,14 @@ struct Span
 	int index, error;
 	char plugin[96], symbol[64];
 };
+struct Hang
+{
+	uint64_t frame_start, detected, unix_ms;
+	bool in_span;
+	Span span;
+
+	bool write(FILE* file) const;
+};
 struct Capture
 {
 	uint64_t start, finish, unix_ms;

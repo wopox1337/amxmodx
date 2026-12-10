@@ -62,6 +62,26 @@ static void jsonLabel(FILE* file, const char* str)
 	fputc('"', file);
 }
 
+bool Hang::write(FILE* file) const
+{
+	fprintf(file, "{\"kind\":\"frame_heartbeat_timeout\",\"unix_detected_ms\":%" PRIu64
+	        ",\"frame_elapsed_us\":%" PRIu64 ",\"last_observed\":",
+	        unix_ms, detected - frame_start);
+	if (in_span)
+	{
+		fprintf(file, "{\"kind\":\"%s\",\"index\":%d,\"open_elapsed_us\":%" PRIu64 ",\"plugin\":",
+		        span.kind == Native ? "native" : "pawn", span.index, detected - span.begin);
+		jsonLabel(file, span.plugin);
+		fputs(",\"symbol\":", file);
+		jsonLabel(file, span.symbol);
+		fputc('}', file);
+	}
+	else
+		fputs("null", file);
+	fputs("}\n", file);
+	return !ferror(file);
+}
+
 bool Capture::write(FILE* file) const
 {
 	fprintf(file, "{\"displayTimeUnit\":\"ms\",\"unix_end_ms\":%" PRIu64

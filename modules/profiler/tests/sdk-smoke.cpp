@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <thread>
+#include <string>
 #include "amxxmodule.h"
 #include "ExecutionProfiler.h"
 
@@ -43,7 +44,20 @@ int main(int argc, char** argv)
 	assert(pawn == 1 && native == 2);
 	std::thread foreign([] { assert(!activeObserver); });
 	foreign.join();
-	std::this_thread::sleep_for(std::chrono::milliseconds(12));
+	const std::string hang = std::string(argv[1]) + ".hang.json";
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+	// The game thread remains inside the test native. The writer must detect
+	// and save that breadcrumb before the native or the next frame returns.
+	while (std::chrono::steady_clock::now() < deadline)
+	{
+		if (auto* report = fopen(hang.c_str(), "rb"))
+		{
+			fclose(report);
+			break;
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+	}
+	assert(std::chrono::steady_clock::now() < deadline);
 	obs.end(native, timestamp(), 3);
 	obs.end(pawn, timestamp(), 0);
 	for (unsigned i = 0; i < 1100; ++i)
