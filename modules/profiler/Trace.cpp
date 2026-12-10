@@ -32,7 +32,7 @@ uint32_t Capture::add(Kind kind, const char* plugin, const char* symbol,
 	return count;
 }
 
-void Capture::close(uint32_t token, uint64_t now, int error)
+void Capture::endSpan(uint32_t token, uint64_t now, int error)
 {
 	if (token == 0 || token > count)
 		return;
@@ -62,7 +62,7 @@ static void jsonLabel(FILE* file, const char* str)
 	fputc('"', file);
 }
 
-bool Hang::write(FILE* file) const
+bool Hang::serialize(FILE* file) const
 {
 	fprintf(file, "{\"kind\":\"frame_heartbeat_timeout\",\"unix_detected_ms\":%" PRIu64
 	        ",\"frame_elapsed_us\":%" PRIu64 ",\"last_observed\":",
@@ -82,7 +82,7 @@ bool Hang::write(FILE* file) const
 	return !ferror(file);
 }
 
-bool Capture::write(FILE* file) const
+bool Capture::serialize(FILE* file) const
 {
 	fprintf(file, "{\"displayTimeUnit\":\"ms\",\"unix_end_ms\":%" PRIu64
 	        ",\"omitted_spans\":%u,\"traceEvents\":["

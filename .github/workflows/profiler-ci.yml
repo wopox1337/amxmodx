@@ -46,7 +46,7 @@ jobs:
         working-directory: build
         shell: bash
         run: |
-          python ../configure.py --no-mysql --enable-optimize --hlsdk=../deps/hlsdk --metamod=../deps/metamod
+          python ../configure.py --profiler-only --enable-optimize --hlsdk=../deps/hlsdk --metamod=../deps/metamod
           ambuild
       - name: Confirm both runtime binaries are present
         shell: bash
@@ -56,13 +56,15 @@ jobs:
             Linux) core=amxmodx_mm_i386.so; module=profiler_amxx_i386.so ;;
             *) exit 1 ;;
           esac
-          test -s "build/packages/base/addons/amxmodx/dlls/$core"
-          test -s "build/packages/base/addons/amxmodx/modules/$module"
+          test -s "build/amxmodx/${core%.*}/$core"
+          test -s "build/modules/profiler/${module%.*}/$module"
       - uses: actions/upload-artifact@v4
         with:
           name: amxx-profiler-${{ matrix.platform }}
           if-no-files-found: error
           path: |
-            build/packages/base/addons/amxmodx/dlls/amxmodx_mm*
-            build/packages/base/addons/amxmodx/modules/profiler_amxx*
+            build/amxmodx/amxmodx_mm*/amxmodx_mm*.so
+            build/amxmodx/amxmodx_mm*/amxmodx_mm*.dll
+            build/modules/profiler/profiler_amxx*/profiler_amxx*.so
+            build/modules/profiler/profiler_amxx*/profiler_amxx*.dll
             modules/profiler/README.md

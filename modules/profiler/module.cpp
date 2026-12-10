@@ -58,7 +58,7 @@ bool save(const char* output, const Record& capture)
 #endif
 	if (!file)
 		return false;
-	const bool ok = capture.write(file);
+	const bool ok = capture.serialize(file);
 	const bool closed = fclose(file) == 0;
 #ifdef _WIN32
 	if (ok && closed && MoveFileExA(temp, output, MOVEFILE_REPLACE_EXISTING))
@@ -182,7 +182,7 @@ uint32_t begin(Kind kind, const char* plugin, const char* symbol, int index, uin
 
 void end(uint32_t token, uint64_t now, int error)
 {
-	active.close(token, now, error);
+	active.endSpan(token, now, error);
 	if (watchdog_us && token && token == active_token)
 	{
 		active_token = parents[token - 1];

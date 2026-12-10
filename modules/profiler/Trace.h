@@ -19,7 +19,7 @@ struct Hang
 	bool in_span;
 	Span span;
 
-	bool write(FILE* file) const;
+	bool serialize(FILE* file) const;
 };
 struct Capture
 {
@@ -29,9 +29,9 @@ struct Capture
 
 	uint32_t add(Kind kind, const char* plugin, const char* symbol,
 	             int index, uint64_t now);
-	void close(uint32_t token, uint64_t now, int error);
+	void endSpan(uint32_t token, uint64_t now, int error);
 	void reset(uint64_t now);
-	bool write(FILE* file) const;
+	bool serialize(FILE* file) const;
 };
 }
 #endif
