@@ -5,7 +5,9 @@ module, or companion Pawn plugin. The API is inspired by
 [CustomEntityData](https://github.com/DeMNiX/customentitydata_amxx), but is not
 a drop-in implementation of the `ced_*` API. It uses plugin-local string keys
 rather than a global numeric key namespace; it does not dispatch change forwards.
-Use a plugin's own natives or forwards if another plugin should consume its data.
+Keys are private by default. A plugin can opt a key into cross-plugin reads
+without surrendering write or removal access. Use a plugin's own natives or
+forwards for commands, validated writes, or notifications.
 
 ```pawn
 new Float:origin[3];
@@ -13,6 +15,30 @@ entity_data_set(ent, "spawn-count", 0);
 entity_data_set_string(ent, "owner-name", "example");
 entity_data_set_array(ent, "spawn-origin", origin, sizeof origin);
 ```
+
+To publish a key from `weapon_system.amxx`:
+
+```pawn
+if (entity_data_set(ent, "rarity", 3)) {
+	entity_data_set_visibility(ent, "rarity", ENTITY_DATA_PUBLIC_READ);
+}
+```
+
+A different plugin reads the named owner's value, not a shared global slot:
+
+```pawn
+new rarity;
+if (entity_data_get_public(ent, "weapon_system.amxx", "rarity", rarity)) {
+	// Use a copy of the value. Only weapon_system.amxx may change its key.
+}
+```
+
+The same key name can exist independently in other plugins. Owner filenames
+are exact and case-sensitive, including the extension; ambiguous owners fail
+rather than choosing one. Public access is for non-sensitive values intended
+for every loaded plugin, not for granting permission to individual readers.
+The owner can revoke access with `ENTITY_DATA_PRIVATE`. Visibility persists
+when that owner replaces the value; deleting the key clears visibility.
 
 A missing value is distinct from a stored zero or empty string. A failed
 getter leaves the output untouched. An entity's edict serial separates two

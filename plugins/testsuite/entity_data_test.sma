@@ -37,15 +37,15 @@ public RunEntityDataSmoke()
 		return;
 	}
 
-	if (callfunc_begin("PeerCheck", "entity_data_peer.amxx") != 1)
+	if (!CheckPeer(ent, false)
+		|| !entity_data_set_visibility(ent, "value", ENTITY_DATA_PUBLIC_READ)
+		|| !CheckPeer(ent, true)
+		|| !entity_data_get(ent, "value", value) || value != 0
+		|| !entity_data_set_visibility(ent, "value", ENTITY_DATA_PRIVATE)
+		|| !CheckPeer(ent, false)
+		|| !entity_data_set_visibility(ent, "value", ENTITY_DATA_PUBLIC_READ))
 	{
-		set_fail_state("entity-data smoke: peer plugin is missing");
-		return;
-	}
-	callfunc_push_int(ent);
-	if (callfunc_end() != 1 || !entity_data_get(ent, "value", value) || value != 0)
-	{
-		set_fail_state("entity-data smoke: plugin-local isolation failed");
+		set_fail_state("entity-data smoke: publication, revocation or plugin-local isolation failed");
 		return;
 	}
 
@@ -61,6 +61,16 @@ public RunEntityDataSmoke()
 	set_task_ex(0.7, "CheckEntityDataReuse");
 }
 
+stock bool:CheckPeer(entity, bool:public_read)
+{
+	if (callfunc_begin("PeerCheck", "entity_data_peer.amxx") != 1)
+		return false;
+
+	callfunc_push_int(entity);
+	callfunc_push_int(public_read);
+	return callfunc_end() == 1;
+}
+
 public CheckEntityDataReuse()
 {
 	new ent = create_entity("info_target");
@@ -71,7 +81,8 @@ public CheckEntityDataReuse()
 		set_fail_state("entity-data smoke: cannot prove reuse on this busy map");
 		return;
 	}
-	if (entity_data_exists(ent, "value") || entity_data_exists(ent, "vec"))
+	if (entity_data_exists(ent, "value") || entity_data_exists(ent, "vec")
+		|| !CheckPeer(ent, false))
 	{
 		set_fail_state("entity-data smoke: stale data after edict reuse");
 		return;
