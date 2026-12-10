@@ -93,7 +93,7 @@ struct EntityDataKey
 	int serial;
 	char name[ENTITY_DATA_KEY_MAX + 1];
 
-	bool Read(AMX *amx, cell *params, int expected)
+	bool Read(AMX *amx, cell *params, int expected, int key_param = 2)
 	{
 		if (params[0] != expected * static_cast<int>(sizeof(cell)))
 			return false;
@@ -103,7 +103,7 @@ struct EntityDataKey
 			EntityDataForget(&g_EntityData, index);
 			return false;
 		}
-		return ReadText(amx, params[2], name, sizeof(name)) && name[0];
+		return ReadText(amx, params[key_param], name, sizeof(name)) && name[0];
 	}
 
 	bool Set(AMX *amx, EntityDataType type, const void *value, size_t bytes) const
@@ -112,9 +112,13 @@ struct EntityDataKey
 		                     name, type, value, bytes) != 0;
 	}
 
-	const void *Get(AMX *amx, EntityDataType *type, size_t *bytes) const
+	const void *Get(AMX *owner, EntityDataType *type, size_t *bytes, bool public_only = false) const
 	{
-		return EntityDataGet(&g_EntityData, index, serial, amx, name, type, bytes);
+		if (!owner)
+			return nullptr;
+		return public_only
+		    ? EntityDataGetPublic(&g_EntityData, index, serial, owner, name, type, bytes)
+		    : EntityDataGet(&g_EntityData, index, serial, owner, name, type, bytes);
 	}
 };
 
@@ -125,21 +129,56 @@ static cell AMX_NATIVE_CALL entity_data_set(AMX *amx, cell *params)
 	return key.Read(amx, params, 3) && key.Set(amx, EntityDataCell, &params[3], sizeof(cell));
 }
 
-// bool:entity_data_get(entity, const key[], &any:value)
-static cell AMX_NATIVE_CALL entity_data_get(AMX *amx, cell *params)
+static cell GetValue(AMX *amx, cell *params, EntityDataType wanted, bool public_only)
 {
 	EntityDataKey key;
 	EntityDataType type;
 	size_t bytes;
-	if (!key.Read(amx, params, 3))
+	const int shift = public_only ? 1 : 0;
+	if (!key.Read(amx, params, (wanted == EntityDataCell ? 3 : 4) + shift, 2 + shift))
 		return 0;
 
-	const void *value = key.Get(amx, &type, &bytes);
-	cell *out = GetCells(amx, params[3], 1);
-	if (!value || type != EntityDataCell || !out)
+	AMX *owner = amx;
+	if (public_only)
+	{
+		char filename[256];
+		if (!ReadText(amx, params[2], filename, sizeof(filename)) || !filename[0])
+			return 0;
+		owner = FindEntityDataOwner(filename);
+	}
+
+	const void *value = key.Get(owner, &type, &bytes, public_only);
+	if (!value || wanted != type)
 		return 0;
-	memcpy(out, value, sizeof(cell));
-	return 1;
+
+	if (type == EntityDataString)
+	{
+		const cell capacity = params[4 + shift];
+		if (capacity < 0 || bytes - 1 > static_cast<size_t>(capacity))
+			return 0;
+		cell *out = GetCells(amx, params[3 + shift], bytes);
+		if (!out)
+			return 0;
+		auto text = static_cast<const unsigned char *>(value);
+		for (size_t i = 0; i < bytes; ++i)
+			out[i] = text[i];
+		return 1;
+	}
+
+	const size_t count = bytes / sizeof(cell);
+	if (type == EntityDataArray &&
+	    (params[4 + shift] < 1 || count > static_cast<size_t>(params[4 + shift])))
+		return 0;
+	cell *out = GetCells(amx, params[3 + shift], count);
+	if (!out)
+		return 0;
+	memcpy(out, value, bytes);
+	return type == EntityDataArray ? static_cast<cell>(count) : 1;
+}
+
+static cell AMX_NATIVE_CALL entity_data_get(AMX *amx, cell *params)
+{
+	return GetValue(amx, params, EntityDataCell, false);
 }
 
 // bool:entity_data_set_string(entity, const key[], const value[])
@@ -154,21 +193,7 @@ static cell AMX_NATIVE_CALL entity_data_set_string(AMX *amx, cell *params)
 // bool:entity_data_get_string(entity, const key[], output[], maxlen)
 static cell AMX_NATIVE_CALL entity_data_get_string(AMX *amx, cell *params)
 {
-	EntityDataKey key;
-	EntityDataType type;
-	size_t bytes;
-	if (!key.Read(amx, params, 4) || params[4] < 0)
-		return 0;
-
-	auto value = static_cast<const unsigned char *>(key.Get(amx, &type, &bytes));
-	if (!value || type != EntityDataString || bytes - 1 > static_cast<size_t>(params[4]))
-		return 0;
-	cell *out = GetCells(amx, params[3], bytes);
-	if (!out)
-		return 0;
-	for (size_t i = 0; i < bytes; ++i)
-		out[i] = value[i];
-	return 1;
+	return GetValue(amx, params, EntityDataString, false);
 }
 
 // bool:entity_data_set_array(entity, const key[], const any:values[], count)
@@ -185,20 +210,7 @@ static cell AMX_NATIVE_CALL entity_data_set_array(AMX *amx, cell *params)
 // entity_data_get_array(entity, const key[], any:output[], capacity)
 static cell AMX_NATIVE_CALL entity_data_get_array(AMX *amx, cell *params)
 {
-	EntityDataKey key;
-	EntityDataType type;
-	size_t bytes;
-	if (!key.Read(amx, params, 4) || params[4] < 1)
-		return 0;
-
-	const void *value = key.Get(amx, &type, &bytes);
-	if (!value || type != EntityDataArray || bytes / sizeof(cell) > static_cast<size_t>(params[4]))
-		return 0;
-	cell *out = GetCells(amx, params[3], bytes / sizeof(cell));
-	if (!out)
-		return 0;
-	memcpy(out, value, bytes);
-	return static_cast<cell>(bytes / sizeof(cell));
+	return GetValue(amx, params, EntityDataArray, false);
 }
 
 // bool:entity_data_exists(entity, const key[])
@@ -218,6 +230,28 @@ static cell AMX_NATIVE_CALL entity_data_remove(AMX *amx, cell *params)
 	       EntityDataRemove(&g_EntityData, key.index, key.serial, amx, key.name);
 }
 
+static cell AMX_NATIVE_CALL entity_data_set_visibility(AMX *amx, cell *params)
+{
+	EntityDataKey key;
+	return key.Read(amx, params, 3) && (params[3] == 0 || params[3] == 1) &&
+	       EntityDataSetPublic(&g_EntityData, key.index, key.serial, amx, key.name, params[3]);
+}
+
+static cell AMX_NATIVE_CALL entity_data_get_public(AMX *amx, cell *params)
+{
+	return GetValue(amx, params, EntityDataCell, true);
+}
+
+static cell AMX_NATIVE_CALL entity_data_get_public_string(AMX *amx, cell *params)
+{
+	return GetValue(amx, params, EntityDataString, true);
+}
+
+static cell AMX_NATIVE_CALL entity_data_get_public_array(AMX *amx, cell *params)
+{
+	return GetValue(amx, params, EntityDataArray, true);
+}
+
 AMX_NATIVE_INFO g_EntityDataNatives[] =
 {
 	{"entity_data_set", entity_data_set},
@@ -228,5 +262,9 @@ AMX_NATIVE_INFO g_EntityDataNatives[] =
 	{"entity_data_get_array", entity_data_get_array},
 	{"entity_data_exists", entity_data_exists},
 	{"entity_data_remove", entity_data_remove},
+	{"entity_data_set_visibility", entity_data_set_visibility},
+	{"entity_data_get_public", entity_data_get_public},
+	{"entity_data_get_public_string", entity_data_get_public_string},
+	{"entity_data_get_public_array", entity_data_get_public_array},
 	{nullptr, nullptr}
 };

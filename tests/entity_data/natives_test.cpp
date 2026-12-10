@@ -9,6 +9,16 @@ globalvars_t *gpGlobals;
 
 static edict_t edicts[16];
 static unsigned lookups = 0;
+static AMX *public_owner_a, *public_owner_b;
+
+AMX *FindEntityDataOwner(const char *filename)
+{
+	if (!strcmp(filename, "owner_a.amxx"))
+		return public_owner_a;
+	if (!strcmp(filename, "owner_b.amxx"))
+		return public_owner_b;
+	return nullptr;
+}
 
 static edict_t *Lookup(int index)
 {
@@ -44,9 +54,9 @@ struct Plugin
 		while (*value++);
 	}
 
-	cell call(const char *name, cell entity, int argc, cell arg = 0, cell extra = 0)
+	cell call(const char *name, cell entity, int argc, cell arg = 0, cell extra = 0, cell last = 0)
 	{
-		cell params[] = {argc * static_cast<cell>(sizeof(cell)), entity, 0, arg, extra};
+		cell params[] = {argc * static_cast<cell>(sizeof(cell)), entity, 0, arg, extra, last};
 		for (auto *api = g_EntityDataNatives; api->name; ++api)
 			if (!strcmp(name, api->name))
 				return api->func(&vm, params);
@@ -62,6 +72,8 @@ int main()
 	gpGlobals->maxEntities = 16;
 	g_engfuncs.pfnPEntityOfEntIndex = Lookup;
 	Plugin a, b;
+	public_owner_a = &a.vm;
+	public_owner_b = &b.vm;
 	a.text(0, "test");
 	b.text(0, "test");
 	const cell output = 64 * sizeof(cell);
@@ -116,6 +128,60 @@ int main()
 	assert(!a.call("entity_data_get_array", 1, 4, stack_end, 3));
 	assert(a.call("entity_data_get_array", 1, 4, output, 4) == 3);
 	assert(a.memory[64] == 0 && a.memory[65] == 0x3f800000 && a.memory[66] == -9 && a.memory[67] == 777);
+
+	/* Public reads use an exact owner and never change which VM owns writes. */
+	b.text(0, "owner_a.amxx");
+	b.text(32, "shared");
+	a.text(0, "shared");
+	const cell key_addr = 32 * sizeof(cell);
+	b.memory[64] = 77;
+	assert(!a.call("entity_data_set_visibility", 2, 3, 1));
+	assert(a.call("entity_data_set", 2, 3, 0));
+	assert(!b.call("entity_data_get_public", 2, 4, key_addr, output) && b.memory[64] == 77);
+	assert(!a.call("entity_data_set_visibility", 2, 3, 2));
+	assert(a.call("entity_data_set_visibility", 2, 3, 1));
+	assert(b.call("entity_data_get_public", 2, 4, key_addr, output) && b.memory[64] == 0);
+	b.text(0, "owner_a");
+	assert(!b.call("entity_data_get_public", 2, 4, key_addr, output));
+	b.text(0, "owner_a.amxx");
+	assert(!b.call("entity_data_get_public", 2, 4, key_addr, heap_end + sizeof(cell)));
+	assert(!b.call("entity_data_get_public", 2, 3, key_addr, output));
+	b.text(0, "shared");
+	assert(!b.call("entity_data_remove", 2, 2));
+	assert(!b.call("entity_data_set_visibility", 2, 3, 0));
+	assert(b.call("entity_data_set", 2, 3, 222));
+	assert(b.call("entity_data_get", 2, 3, output) && b.memory[64] == 222);
+	b.text(0, "owner_a.amxx");
+	assert(b.call("entity_data_get_public", 2, 4, key_addr, output) && b.memory[64] == 0);
+
+	/* New payloads keep visibility; public readers receive copies. */
+	a.text(128, "");
+	assert(a.call("entity_data_set_string", 2, 3, input));
+	assert(!b.call("entity_data_get_public", 2, 4, key_addr, output));
+	assert(b.call("entity_data_get_public_string", 2, 5, key_addr, output, 0) && b.memory[64] == 0);
+	a.memory[128] = -55;
+	a.memory[129] = 66;
+	assert(a.call("entity_data_set_array", 2, 4, input, 2));
+	assert(!b.call("entity_data_get_public_array", 2, 5, key_addr, output, 1) && b.memory[64] == 0);
+	assert(b.call("entity_data_get_public_array", 2, 5, key_addr, output, 2) == 2);
+	b.memory[64] = 1234;
+	assert(b.call("entity_data_get_public_array", 2, 5, key_addr, output, 2) == 2);
+	assert(b.memory[64] == -55 && b.memory[65] == 66);
+	assert(a.call("entity_data_set_visibility", 2, 3, 0));
+	assert(!b.call("entity_data_get_public_array", 2, 5, key_addr, output, 2));
+	assert(a.call("entity_data_set_visibility", 2, 3, 1));
+	assert(a.call("entity_data_remove", 2, 2));
+	assert(a.call("entity_data_set", 2, 3, 11));
+	assert(!b.call("entity_data_get_public", 2, 4, key_addr, output));
+
+	assert(a.call("entity_data_set_visibility", 2, 3, 1));
+	++edicts[2].serialnumber;
+	assert(!b.call("entity_data_get_public", 2, 4, key_addr, output));
+	assert(a.call("entity_data_set", 2, 3, 10));
+	assert(a.call("entity_data_set_visibility", 2, 3, 1));
+	EntityDataPluginUnload(public_owner_a);
+	assert(!b.call("entity_data_get_public", 2, 4, key_addr, output));
+	b.text(0, "test");
 
 	char key[65];
 	memset(key, 'x', sizeof(key) - 1);

@@ -266,6 +266,22 @@ CPluginMngr::CPlugin* CPluginMngr::findPlugin(const char* name)
 	return a;
 }
 
+AMX *FindEntityDataOwner(const char *filename)
+{
+	AMX *owner = nullptr;
+	for (auto &plugin : g_plugins)
+	{
+		if (!plugin.isValid() || strcmp(plugin.getName(), filename))
+			continue;
+
+		// Do not use findPlugin(): it accepts a filename prefix.
+		if (owner)
+			return nullptr;
+		owner = plugin.getAMX();
+	}
+	return owner;
+}
+
 void CPluginMngr::CPlugin::AddToFailCounter(unsigned int i)
 {
 	failcounter += i;

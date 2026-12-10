@@ -19,6 +19,7 @@ typedef struct Entry
 	char key[ENTITY_DATA_KEY_MAX + 1];
 	enum EntityDataType type;
 	size_t bytes;
+	int public_read;
 	/* Payload follows the header in the same allocation. */
 } Entry;
 
@@ -103,6 +104,7 @@ int EntityDataSet(EntityDataStore *store, size_t capacity, int index, int serial
 	memcpy(entry->key, key, keylen + 1);
 	entry->type = type;
 	entry->bytes = bytes;
+	entry->public_read = 0;
 	memcpy(entry + 1, value, bytes);
 	if (!slot)
 	{
@@ -124,6 +126,7 @@ int EntityDataSet(EntityDataStore *store, size_t capacity, int index, int serial
 	if (*link)
 	{
 		entry->next = (*link)->next;
+		entry->public_read = (*link)->public_read;
 		free(*link);
 		*link = entry;
 	}
@@ -135,17 +138,42 @@ int EntityDataSet(EntityDataStore *store, size_t capacity, int index, int serial
 	return 1;
 }
 
-const void *EntityDataGet(EntityDataStore *store, int index, int serial,
+static const void *GetValue(EntityDataStore *store, int index, int serial,
 	const void *owner, const char *key, enum EntityDataType *type,
-	size_t *bytes)
+	size_t *bytes, int require_public)
 {
 	Slot *slot = CurrentSlot(store, index, serial);
 	Entry *entry = slot ? *FindEntry(slot, owner, key) : NULL;
-	if (!entry)
+	if (!entry || (require_public && !entry->public_read))
 		return NULL;
 	*type = entry->type;
 	*bytes = entry->bytes;
 	return entry + 1;
+}
+
+const void *EntityDataGet(EntityDataStore *store, int index, int serial,
+	const void *owner, const char *key, enum EntityDataType *type,
+	size_t *bytes)
+{
+	return GetValue(store, index, serial, owner, key, type, bytes, 0);
+}
+
+const void *EntityDataGetPublic(EntityDataStore *store, int index, int serial,
+	const void *owner, const char *key, enum EntityDataType *type,
+	size_t *bytes)
+{
+	return GetValue(store, index, serial, owner, key, type, bytes, 1);
+}
+
+int EntityDataSetPublic(EntityDataStore *store, int index, int serial,
+	const void *owner, const char *key, int public_read)
+{
+	Slot *slot = CurrentSlot(store, index, serial);
+	Entry *entry = slot ? *FindEntry(slot, owner, key) : NULL;
+	if (!entry)
+		return 0;
+	entry->public_read = public_read != 0;
+	return 1;
 }
 
 int EntityDataRemove(EntityDataStore *store, int index, int serial,

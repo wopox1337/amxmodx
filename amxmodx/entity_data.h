@@ -43,6 +43,11 @@ int EntityDataSet(EntityDataStore *store, size_t capacity, int index, int serial
 const void *EntityDataGet(EntityDataStore *store, int index, int serial,
 	const void *owner, const char *key, enum EntityDataType *type,
 	size_t *bytes);
+int EntityDataSetPublic(EntityDataStore *store, int index, int serial,
+	const void *owner, const char *key, int public_read);
+const void *EntityDataGetPublic(EntityDataStore *store, int index, int serial,
+	const void *owner, const char *key, enum EntityDataType *type,
+	size_t *bytes);
 int EntityDataRemove(EntityDataStore *store, int index, int serial,
 	const void *owner, const char *key);
 void EntityDataForget(EntityDataStore *store, int index);
@@ -52,6 +57,8 @@ void EntityDataClear(EntityDataStore *store);
 
 #ifdef __cplusplus
 }
+struct tagAMX;
+tagAMX *FindEntityDataOwner(const char *filename);
 void EntityDataClientReset(int index);
 void EntityDataPluginUnload(const void *owner);
 void EntityDataFrame();

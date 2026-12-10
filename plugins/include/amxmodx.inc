@@ -3454,9 +3454,10 @@ native RequestFrame(const callback[], any:data = 0);
 /**
  * Stores a Pawn cell (integer, bool or Float) in a live entity.
  *
- * @note Keys are case-sensitive, private to the calling plugin, and 1 to 63
+ * @note Keys are case-sensitive, private by default, and 1 to 63
  *       bytes long. Use an unpacked string as the key. Setting a key replaces
- *       its previous value, including a value of another type.
+ *       its previous value, including a value of another type. Replacing a key
+ *       preserves its visibility; only the owning plugin can set or remove it.
  * @note Data follows the lifetime of the edict, not just its index. It does
  *       not survive removal, reconnect, plugin unload or map change. A player
  *       death/respawn does not end the edict's lifetime. Worldspawn and edicts
@@ -3547,6 +3548,62 @@ native bool:entity_data_exists(entity, const key[]);
  * @return              True if a key was removed, false otherwise
  */
 native bool:entity_data_remove(entity, const key[]);
+
+enum EntityDataVisibility
+{
+	ENTITY_DATA_PRIVATE = 0,     /**< Only the owner can read the key. */
+	ENTITY_DATA_PUBLIC_READ       /**< Other plugins can explicitly read the key. */
+};
+
+/**
+ * Changes read visibility for a key owned by the calling plugin.
+ *
+ * @note Newly created keys are private. Replacing a value keeps its current
+ *       visibility; removing and recreating the key makes it private again.
+ *       Public visibility never grants write or removal access to other plugins.
+ * @param entity        Live entity index
+ * @param key           Existing plugin-local key
+ * @param visibility    Private or public read
+ * @return              True when the key was found and its visibility was set.
+ */
+native bool:entity_data_set_visibility(entity, const key[], EntityDataVisibility:visibility);
+
+/**
+ * Copies a publicly readable cell from the named owner's key.
+ *
+ * @param entity        Live entity index
+ * @param owner         Exact, case-sensitive plugin filename, including .amxx
+ * @param key           Key in that owner's namespace
+ * @param value         Receives the cell; use the same tag as the stored value
+ * @return              True on success, including a stored zero. On failure,
+ *                      including a missing or ambiguous owner, value is unchanged.
+ */
+native bool:entity_data_get_public(entity, const owner[], const key[], &any:value);
+
+/**
+ * Copies a publicly readable string from the named owner's key.
+ *
+ * @param entity        Live entity index
+ * @param owner         Exact, case-sensitive plugin filename, including .amxx
+ * @param key           Key in that owner's namespace
+ * @param output        Destination buffer; unchanged on failure
+ * @param maxlen        Maximum string length, excluding terminator (charsmax)
+ * @return              True if a public string fit and was copied, including
+ *                      an empty string. False on failure.
+ */
+native bool:entity_data_get_public_string(entity, const owner[], const key[], output[], maxlen);
+
+/**
+ * Copies a publicly readable array from the named owner's key.
+ *
+ * @param entity        Live entity index
+ * @param owner         Exact, case-sensitive plugin filename, including .amxx
+ * @param key           Key in that owner's namespace
+ * @param output        Destination buffer; unchanged on failure
+ * @param capacity      Available cells in output
+ * @return              Number of copied cells, or 0 on failure.
+ */
+native entity_data_get_public_array(entity, const owner[], const key[], any:output[], capacity);
 
 // Always keep this at the bottom of this file
 #include <message_stocks>
