@@ -7,7 +7,7 @@
 #include "amxxmodule.h"
 #include "ExecutionProfiler.h"
 
-static void AMXAPI fakeLog(const char*) {}
+static void fakeLog(const char*, ...) {}
 static void* request(const char* key)
 {
 	if (!strcmp(key, amxxprof::kSubscribe))
