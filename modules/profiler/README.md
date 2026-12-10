@@ -60,3 +60,21 @@ enabled, the core takes timestamps and copies labels for each recorded
 entry/native even on frames that never cross the threshold. The optional
 hang watchdog also copies an active-call breadcrumb at entry and exit. No network
 listener, plugin arguments or game state are recorded.
+
+## Verification
+
+Run the SDK integration smoke test on Linux with
+`sh modules/profiler/tests/run.sh`. It loads the real SDK entry points against
+a stubbed module host, exercises callback/native nesting and buffer overflow,
+and checks that an open native appears in the heartbeat report **before**
+returning. It also checks the trace JSON and Unix file mode.
+
+An isolated Linux i386 run with ReHLDS 3.15.0.896, Metamod-r 1.3.0.149 and
+ReGameDLL 5.26.0.668-dev measured a 187.966 ms interval with a named
+183.007 ms Pawn callback and its nested `server_print` native. A separate
+3.594 s Pawn callback produced a heartbeat report at 415.838 ms, while
+the callback was still active, and a normal trace after it returned.
+The same server also ran GoldSrc Alloy and exported engine metrics.
+The stock-core and threshold-unset tests both kept Pawn running without
+producing a trace. These are isolated functional checks, not load or
+Windows runtime tests.
