@@ -18,18 +18,25 @@ jobs:
             platform: windows-x86
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           submodules: recursive
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x86
-      - if: runner.os == 'Windows'
-        uses: ilammy/setup-nasm@v1
+      - name: Install pinned NASM on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'nasm-2.16.01-win64.zip'
+          $dir = Join-Path $env:RUNNER_TEMP 'nasm'
+          Invoke-WebRequest 'https://www.nasm.us/pub/nasm/releasebuilds/2.16.01/win64/nasm-2.16.01-win64.zip' -OutFile $zip
+          $sha = (Get-FileHash $zip -Algorithm SHA256).Hash
+          if ($sha -ne '029eed31faf0d2c5f95783294432cbea6c15bf633430f254bb3c1f195c67ca3a') {
+            throw 'NASM archive checksum mismatch'
+          }
+          Expand-Archive $zip -DestinationPath $dir
+          Join-Path $dir 'nasm-2.16.01' | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y g++-multilib nasm
       - name: Fetch AMBuild and the upstream SDKs
@@ -42,12 +49,31 @@ jobs:
           mkdir build
       - if: runner.os == 'Linux'
         run: sh modules/profiler/tests/run.sh
-      - name: Build instrumented core and optional module
+      - name: Build instrumented core and optional module on Linux
+        if: runner.os == 'Linux'
         working-directory: build
         shell: bash
         run: |
           python ../configure.py --profiler-only --enable-optimize --hlsdk=../deps/hlsdk --metamod=../deps/metamod
           ambuild
+      - name: Build instrumented core and optional module on Windows
+        if: runner.os == 'Windows'
+        working-directory: build
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'MSVC x86 toolchain is missing' }
+          $vcvars = Join-Path $vs 'VC/Auxiliary/Build/vcvars32.bat'
+          $batch = Join-Path $env:RUNNER_TEMP 'build-profiler-x86.cmd'
+          @"
+          @echo off
+          call "$vcvars" || exit /b 1
+          python ../configure.py --profiler-only --enable-optimize --hlsdk=../deps/hlsdk --metamod=../deps/metamod || exit /b 1
+          ambuild
+          "@ | Set-Content -Path $batch -Encoding ascii
+          & $batch
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Confirm both runtime binaries are present
         shell: bash
         run: |
@@ -58,7 +84,7 @@ jobs:
           esac
           test -s "build/amxmodx/${core%.*}/$core"
           test -s "build/modules/profiler/${module%.*}/$module"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: amxx-profiler-${{ matrix.platform }}
           if-no-files-found: error
