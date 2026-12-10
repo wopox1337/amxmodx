@@ -64,6 +64,7 @@ binary.sources = [
   'CMenu.cpp',
   'util.cpp',
   'amx.cpp',
+  'ExecutionProfiler.cpp',
   'amxdbg.cpp',
   'natives.cpp',
   'newmenus.cpp',

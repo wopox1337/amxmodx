@@ -491,6 +491,7 @@ builder.RunBuildScripts(
     'modules/ns/AMBuilder',
     'modules/nvault/AMBuilder',
     'modules/regex/AMBuilder',
+    'modules/profiler/AMBuilder',
     'modules/sockets/AMBuilder',
     'modules/sqlite/AMBuilder',
     'modules/tfcx/AMBuilder',

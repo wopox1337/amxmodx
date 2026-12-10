@@ -18,6 +18,7 @@
 #endif
 
 #include "amxmodx.h"
+#include "ExecutionProfiler.h"
 #include "osdep.h"			// sleep, etc
 #include "amxxfile.h"
 #include "amxdbg.h"
@@ -1753,6 +1754,8 @@ IGameConfigManager *MNF_GetConfigManager()
 
 void Module_CacheFunctions()
 {
+	REGISTER_FUNC(amxxprof::kSubscribe, amxxprof::subscribe);
+	REGISTER_FUNC(amxxprof::kUnsubscribe, amxxprof::unsubscribe);
 	REGISTER_FUNC("BuildPathname", build_pathname)
 	REGISTER_FUNC("BuildPathnameR", build_pathname_r)
 	REGISTER_FUNC("PrintSrvConsole", print_srvconsole)

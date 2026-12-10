@@ -1,0 +1,54 @@
+# Pawn Frame Profiler
+
+An optional native AMX Mod X module. It captures named Pawn entries and native
+calls around a slow frame as a local trace. It installs no Pawn natives and
+does not require or depend on GoldSrc Alloy or ReHLDS.
+
+## Install
+
+1. Build the instrumented AMXX core and the profiler module from the **same**
+   source tree. Install that core in place of the standard Metamod AMXX core
+   and put `profiler_amxx_i386.so` (Linux) or `profiler_amxx.dll` (Windows) in
+   `addons/amxmodx/modules/`.
+2. Add `profiler` to `addons/amxmodx/configs/modules.ini`. Existing Pawn
+   plugins do not need to be rebuilt. A standard AMXX core without the
+   versioned observer API logs that this module is disabled.
+3. Before starting the server process, set `AMXX_PROFILER_SLOW_MS=40` and
+   `AMXX_PROFILER_TRACE=/private/local/cs1/slow-frame.json` (Windows example:
+   `C:/GoldSrc/diagnostics/cs1/slow-frame.json`). Use a private, pre-created,
+   writable directory per server, on a local disk. Unix files are mode 0600;
+   on Windows restrict the directory ACL. Omit the threshold, or remove the
+   module from `modules.ini`, to turn profiling off.
+4. Trigger the issue on an isolated server first. Open `slow-frame.json` via
+   **Open trace file** in Perfetto, or **Load** in Chromium's `chrome://tracing`.
+   Inspect the game-thread interval and expand the named Pawn/native slices.
+   Treat plugin names and timing as operationally sensitive.
+
+## Interpret the result
+
+- A frame in this capture is the **elapsed interval between successive AMXX
+  post-StartFrame callbacks**. It includes engine pacing, so set the threshold
+  above your server's baseline. It is not the engine's active `SV_Frame` time.
+- The script span includes time in nested native/AMX calls and blocking I/O.
+  Do not sum parent and child durations. Missing or short Pawn/native spans in
+  a slow frame do not prove the engine caused it. These are elapsed times, not
+  sampled CPU usage or a profile of internal Pawn functions/opcodes.
+- This measures entries through core `amx_Exec` on the game thread and
+  calls through AMXX's default native callback. Optimized opcodes or native
+  invocations bypassing that callback are not individually attributed.
+- There is only one output file, atomically replaced by a newer capture.
+  The main thread does not write it: it hands off at most 1,024 spans to one
+  background writer. `omitted_spans` shows capacity drops; while the worker is
+  busy another slow frame can be skipped. Map changes reset the live buffer.
+- To compare with GoldSrc Alloy, pick the same server (e.g. `cs1` in the
+  configured trace path and the Grafana server label) and match the trace's
+  top-level `unix_end_ms` UTC timestamp to the Grafana spike. This is a time
+  correlation, **not an exact shared frame ID**. No trace data goes to Alloy.
+- This version records only an interval that ends. It does **not** capture a
+  permanent stall, crash, or VM/native stack while the game thread is stuck.
+  Such cases need an out-of-thread watchdog or external stack capture.
+
+Test the overhead under representative load before production use. When
+enabled, the core takes timestamps and copies labels for each recorded
+entry/native even on frames that never cross the threshold. No network
+listener, plugin arguments or game state are recorded.

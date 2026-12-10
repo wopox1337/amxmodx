@@ -69,6 +69,7 @@
 #include <chrono>
 #include <amxmodx.h>
 #include <CPlugin.h>
+#include "ExecutionProfiler.h"
 
 /* When one or more of the AMX_funcname macris are defined, we want
  * to compile only those functions. However, when none of these macros
@@ -472,7 +473,24 @@ int AMXAPI amx_Callback(AMX *amx, cell index, cell *result, cell *params)
   }
 #endif //BINLOG_ENABLED
 
+  const auto* observer = amxxprof::activeObserver;
+  uint32_t profileToken = 0;
+  if (observer && index >= 0)
+  {
+    auto* plugin = g_plugins.findPluginFast(amx);
+    if (plugin)
+    {
+      char name[sNAMEMAX + 1] = {};
+      amx_GetNative(amx, (int)index, name);
+      profileToken = observer->begin(amxxprof::Native, plugin->getName(), name,
+        (int)index, amxxprof::timestamp());
+    }
+  }
+
   *result = f(amx,params);
+
+  if (profileToken && observer == amxxprof::activeObserver)
+    observer->end(profileToken, amxxprof::timestamp(), amx->error);
 
 #if defined BINLOG_ENABLED
   if (logfuncs)
@@ -1643,7 +1661,7 @@ int AMXAPI amx_PushString(AMX *amx, cell *amx_addr, cell **phys_addr, const char
 
 #define NEXT(cip)       goto *(const void *)*cip++
 
-int AMXAPI amx_Exec(AMX *amx, cell *retval, int index)
+static int AMXAPI amx_ExecImpl(AMX *amx, cell *retval, int index)
 {
 static const void * const amx_opcodelist[] = {
         &&op_none,      &&op_load_pri,  &&op_load_alt,  &&op_load_s_pri,
@@ -2659,7 +2677,7 @@ op_break:
   #endif
 #endif
 
-int AMXAPI amx_Exec(AMX *amx, cell *retval, int index)
+static int AMXAPI amx_ExecImpl(AMX *amx, cell *retval, int index)
 {
   AMX_HEADER *hdr;
   AMX_FUNCSTUB *func;
@@ -4175,6 +4193,30 @@ int AMXAPI amx_GetStringOld(char *dest,const cell *source,int use_wchar)
   } /* if */
   dest[len]='\0';     /* store terminator */
   return AMX_ERR_NONE;
+}
+
+int AMXAPI amx_Exec(AMX *amx, cell *retval, int index)
+{
+    const auto* observer = amxxprof::activeObserver;
+    if (!observer || !amx || (amx->flags & AMX_FLAG_BROWSE))
+        return amx_ExecImpl(amx, retval, index);
+
+    auto* plugin = g_plugins.findPluginFast(amx);
+    if (!plugin)
+        return amx_ExecImpl(amx, retval, index);
+
+    char name[sNAMEMAX + 1] = {};
+    if (index >= 0)
+        amx_GetPublic(amx, index, name);
+
+    const uint32_t token = observer->begin(amxxprof::Pawn, plugin->getName(), name,
+        index, amxxprof::timestamp());
+    const int result = amx_ExecImpl(amx, retval, index);
+
+    if (token && observer == amxxprof::activeObserver)
+        observer->end(token, amxxprof::timestamp(), result);
+
+    return result;
 }
 
 int AMXAPI amx_ExecPerf(AMX* amx, cell* retval, int index)

@@ -1,0 +1,17 @@
+binary = AMXX.MetaModule(builder, 'profiler')
+
+binary.compiler.defines += ['HAVE_STDINT_H']
+binary.sources = [
+  '../../public/sdk/amxxmodule.cpp',
+  'module.cpp',
+  'Trace.cpp',
+]
+
+if builder.target_platform == 'linux':
+  binary.compiler.cxxflags += ['-pthread']
+  binary.compiler.postlink += [
+    '-pthread',
+    binary.Dep(AMXX.stdcxx_path),
+  ]
+
+AMXX.modules += [builder.Add(binary)]

@@ -7,6 +7,7 @@
 // Additional exceptions apply. For full license details, see LICENSE.txt or visit:
 //     https://alliedmods.net/amxmodx-license
 
+#include "ExecutionProfiler.h"
 #include <time.h>
 #include "amxmodx.h"
 #include "fakemeta.h"
@@ -708,6 +709,7 @@ void C_ServerActivate_Post(edict_t *pEdictList, int edictCount, int clientMax)
 // Call	plugin_end forward function	from plugins.
 void C_ServerDeactivate()
 {
+	amxxprof::resetFrame();
 	if (!g_activated)
 		RETURN_META(MRES_IGNORED);
 
@@ -1255,6 +1257,7 @@ void C_ClientCommand(edict_t *pEntity)
 
 void C_StartFrame_Post(void)
 {
+	amxxprof::frameBoundary();
 	if (g_auth_time < gpGlobals->time)
 	{
 		g_auth_time = gpGlobals->time + 0.7f;
