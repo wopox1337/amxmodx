@@ -516,6 +516,7 @@ int set_amxnatives(AMX* amx, char error[128])
 	amx_Register(amx, float_Natives, -1);
 	amx_Register(amx, file_Natives, -1);
 	amx_Register(amx, amxmodx_Natives, -1);
+	amx_Register(amx, g_EntityDataNatives, -1);
 	amx_Register(amx, power_Natives, -1);
 	amx_Register(amx, time_Natives, -1);
 	amx_Register(amx, vault_Natives, -1);

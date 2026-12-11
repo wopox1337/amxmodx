@@ -9,6 +9,7 @@
 
 #include "amxmodx.h"
 #include "CPlugin.h"
+#include "entity_data.h"
 #include "CForward.h"
 #include "amx.h"
 #include "natives.h"
@@ -265,6 +266,22 @@ CPluginMngr::CPlugin* CPluginMngr::findPlugin(const char* name)
 	return a;
 }
 
+AMX *FindEntityDataOwner(const char *filename)
+{
+	AMX *owner = nullptr;
+	for (auto &plugin : g_plugins)
+	{
+		if (!plugin.isValid() || strcmp(plugin.getName(), filename))
+			continue;
+
+		// Do not use findPlugin(): it accepts a filename prefix.
+		if (owner)
+			return nullptr;
+		owner = plugin.getAMX();
+	}
+	return owner;
+}
+
 void CPluginMngr::CPlugin::AddToFailCounter(unsigned int i)
 {
 	failcounter += i;
@@ -343,6 +360,7 @@ CPluginMngr::CPlugin::CPlugin(int i, const char* p, const char* n, char* e, size
 
 CPluginMngr::CPlugin::~CPlugin()
 {
+	EntityDataPluginUnload(&amx);
 	unload_amxscript(&amx, &code);
 }
 

@@ -3451,5 +3451,188 @@ native AutoExecConfig(bool:autoCreate = true, const name[] = "", const folder[] 
  */
 native RequestFrame(const callback[], any:data = 0);
 
+/**
+ * Stores a Pawn cell (integer, bool or Float) in a live entity.
+ *
+ * @note Keys are case-sensitive, private by default, and 1 to 63
+ *       bytes long. Use an unpacked string as the key. Setting a key replaces
+ *       its previous value, including a value of another type. Replacing a key
+ *       preserves its visibility; only the owning plugin can set or remove it.
+ * @note Data follows the lifetime of the edict, not just its index. It does
+ *       not survive removal, reconnect, plugin unload or map change. A player
+ *       death/respawn does not end the edict's lifetime. Worldspawn and edicts
+ *       the engine does not expose by index are not supported.
+ * @note Integers, booleans and floats all use the same storage type. The
+ *       original Pawn tag is not stored.
+ * @param entity        Live entity index
+ * @param key           Plugin-local key
+ * @param value         Cell to copy
+ * @return              True on success, false on invalid input or allocation failure
+ */
+native bool:entity_data_set(entity, const key[], any:value);
+
+/**
+ * Reads a stored cell without changing the output on failure.
+ *
+ * @param entity        Live entity index
+ * @param key           Plugin-local key
+ * @param value         Receives the cell; use the same tag as the stored value
+ * @return              True if a cell was read, including a stored zero.
+ *                      False if the key is missing, stores a different type,
+ *                      or the entity, key or output is invalid.
+ */
+native bool:entity_data_get(entity, const key[], &any:value);
+
+/**
+ * Stores a copy of an unpacked string (up to 1023 bytes, excluding the terminator).
+ *
+ * @param entity        Live entity index
+ * @param key           Plugin-local key
+ * @param value         Unpacked string to copy; may be empty
+ * @return              True on success. False on invalid input or allocation
+ *                      failure, including when the value exceeds 1023 bytes.
+ */
+native bool:entity_data_set_string(entity, const key[], const value[]);
+
+/**
+ * Copies a stored string, including its terminator. Does not truncate it.
+ *
+ * @param entity        Live entity index
+ * @param key           Plugin-local key
+ * @param output        Destination buffer; unchanged on failure
+ * @param maxlen        Maximum string length, excluding terminator (charsmax)
+ * @return              True if the full string fit and was copied, including
+ *                      an empty string. False on insufficient space, a missing
+ *                      key, a different stored type or invalid input.
+ */
+native bool:entity_data_get_string(entity, const key[], output[], maxlen);
+
+/**
+ * Stores a copy of a one-dimensional Pawn array, such as a Float vector.
+ *
+ * @param entity        Live entity index
+ * @param key           Plugin-local key
+ * @param values        Cells to copy
+ * @param count         Number of readable cells starting at values (1 to 1024)
+ * @return              True on success, false on invalid input or allocation failure
+ */
+native bool:entity_data_set_array(entity, const key[], const any:values[], count);
+
+/**
+ * Copies a stored array in full; does not truncate or fill unused cells.
+ *
+ * @param entity        Live entity index
+ * @param key           Plugin-local key
+ * @param output        Destination buffer; unchanged on failure
+ * @param capacity      Available cells in output
+ * @return              Number of copied cells, or 0 if the destination is too
+ *                      small, the key is missing, the stored value is not an
+ *                      array or the input is invalid.
+ */
+native entity_data_get_array(entity, const key[], any:output[], capacity);
+
+/**
+ * Checks if the calling plugin has any value stored for this key.
+ *
+ * @param entity        Live entity index
+ * @param key           Plugin-local key
+ * @return              True if the key exists, false otherwise
+ */
+native bool:entity_data_exists(entity, const key[]);
+
+/**
+ * Removes one key owned by the calling plugin.
+ *
+ * @param entity        Live entity index
+ * @param key           Plugin-local key
+ * @return              True if a key was removed, false otherwise
+ */
+native bool:entity_data_remove(entity, const key[]);
+
+enum EntityDataVisibility
+{
+	ENTITY_DATA_PRIVATE = 0,     /**< Only the owner can read the key. */
+	ENTITY_DATA_PUBLIC_READ       /**< Other plugins can explicitly read the key. */
+};
+
+/**
+ * Changes read visibility for a key owned by the calling plugin.
+ *
+ * @note Newly created keys are private. Replacing a value keeps its current
+ *       visibility; removing and recreating the key makes it private again.
+ *       Public visibility never grants write or removal access to other plugins.
+ * @param entity        Live entity index
+ * @param key           Existing plugin-local key
+ * @param visibility    Private or public read
+ * @return              True when the key was found and its visibility was set.
+ */
+native bool:entity_data_set_visibility(entity, const key[], EntityDataVisibility:visibility);
+
+/**
+ * Copies a publicly readable cell from the named owner's key.
+ *
+ * @param entity        Live entity index
+ * @param owner         Exact, case-sensitive plugin filename, including .amxx
+ * @param key           Key in that owner's namespace
+ * @param value         Receives the cell; use the same tag as the stored value
+ * @return              True on success, including a stored zero. On failure,
+ *                      including a missing or ambiguous owner, value is unchanged.
+ */
+native bool:entity_data_get_public(entity, const owner[], const key[], &any:value);
+
+/**
+ * Copies a publicly readable string from the named owner's key.
+ *
+ * @param entity        Live entity index
+ * @param owner         Exact, case-sensitive plugin filename, including .amxx
+ * @param key           Key in that owner's namespace
+ * @param output        Destination buffer; unchanged on failure
+ * @param maxlen        Maximum string length, excluding terminator (charsmax)
+ * @return              True if a public string fit and was copied, including
+ *                      an empty string. False on failure.
+ */
+native bool:entity_data_get_public_string(entity, const owner[], const key[], output[], maxlen);
+
+/**
+ * Copies a publicly readable array from the named owner's key.
+ *
+ * @param entity        Live entity index
+ * @param owner         Exact, case-sensitive plugin filename, including .amxx
+ * @param key           Key in that owner's namespace
+ * @param output        Destination buffer; unchanged on failure
+ * @param capacity      Available cells in output
+ * @return              Number of copied cells, or 0 on failure.
+ */
+native entity_data_get_public_array(entity, const owner[], const key[], any:output[], capacity);
+
+/**
+ * Watches the current occupant of an entity slot for removal.
+ *
+ * The one-shot public callback has signature OnRemoved(entity, any:data).
+ * It runs during periodic frame cleanup, not inside the engine's free call.
+ * The index is historical: never dereference it as the removed entity. A
+ * different entity may already occupy that slot. Player disconnect or slot
+ * reset ends the subscription; death and respawn do not.
+ *
+ * Subscriptions are discarded without notification at plugin unload or map end.
+ * A callback cannot run when its plugin or public function is paused. The
+ * caller owns data and must release its resources on cancellation and teardown.
+ *
+ * @param entity        Live entity index
+ * @param callback      Public function defined in the calling plugin
+ * @param data          Opaque cell passed back unchanged
+ * @return              Positive subscription token, or 0 on failure.
+ */
+native entity_data_watch_removal(entity, const callback[], any:data = 0);
+
+/**
+ * Cancels a pending removal notification owned by the calling plugin.
+ *
+ * @param token         Token returned by entity_data_watch_removal()
+ * @return              True if cancelled. False if the token is unknown,
+ *                      belongs to another plugin, or has already fired.
+ */
+native bool:entity_data_unwatch_removal(token);
+
 // Always keep this at the bottom of this file
 #include <message_stocks>

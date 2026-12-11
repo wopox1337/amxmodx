@@ -108,6 +108,13 @@ jobs:
           python3 ../configure.py --enable-optimize --metamod=${{ env.DEPENDENCIES_ROOT }}/metamod-am --hlsdk=${{ env.DEPENDENCIES_ROOT }}/hlsdk --mysql=${{ env.DEPENDENCIES_ROOT }}/mysql-5.5
           ambuild
 
+      - name: Test entity data storage and native adapters (Linux)
+        if: startsWith(runner.os, 'Linux')
+        working-directory: amxmodx
+        run: |
+          tests/entity_data/run.sh
+          tests/entity_data/run_natives.sh "${{ env.DEPENDENCIES_ROOT }}/hlsdk" "${{ env.DEPENDENCIES_ROOT }}/metamod-am"
+
       - name: Build Windows
         if: startsWith(runner.os, 'Windows')
         working-directory: amxmodx
