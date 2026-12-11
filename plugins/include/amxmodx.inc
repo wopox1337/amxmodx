@@ -3605,5 +3605,34 @@ native bool:entity_data_get_public_string(entity, const owner[], const key[], ou
  */
 native entity_data_get_public_array(entity, const owner[], const key[], any:output[], capacity);
 
+/**
+ * Watches the current occupant of an entity slot for removal.
+ *
+ * The one-shot public callback has signature OnRemoved(entity, any:data).
+ * It runs during periodic frame cleanup, not inside the engine's free call.
+ * The index is historical: never dereference it as the removed entity. A
+ * different entity may already occupy that slot. Player disconnect or slot
+ * reset ends the subscription; death and respawn do not.
+ *
+ * Subscriptions are discarded without notification at plugin unload or map end.
+ * A callback cannot run when its plugin or public function is paused. The
+ * caller owns data and must release its resources on cancellation and teardown.
+ *
+ * @param entity        Live entity index
+ * @param callback      Public function defined in the calling plugin
+ * @param data          Opaque cell passed back unchanged
+ * @return              Positive subscription token, or 0 on failure.
+ */
+native entity_data_watch_removal(entity, const callback[], any:data = 0);
+
+/**
+ * Cancels a pending removal notification owned by the calling plugin.
+ *
+ * @param token         Token returned by entity_data_watch_removal()
+ * @return              True if cancelled. False if the token is unknown,
+ *                      belongs to another plugin, or has already fired.
+ */
+native bool:entity_data_unwatch_removal(token);
+
 // Always keep this at the bottom of this file
 #include <message_stocks>

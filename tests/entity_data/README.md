@@ -47,6 +47,64 @@ also have explicit connect/disconnect cleanup; a death or respawn alone does
 not remove data. Unloaded plugins and maps release their data. Worldspawn and
 edicts the engine does not expose through `INDEXENT` are not supported.
 
+## Release a Pawn-owned resource on removal
+
+Entity data copies cells, strings and array contents. A dynamic `Array:` handle
+is only a cell; Entity Data never destroys the handle for you. Watch the live
+entity and pass the handle (or your own resource ID) as callback data. For a
+plugin that owns several handles, keep them in a plugin-local registry as
+well, so `plugin_end()` can release anything still owned. This example tracks
+one entity:
+
+```pawn
+new Array:g_Items;
+new g_RemovalWatch;
+
+stock bool:TrackEntity(entity)
+{
+	if (g_RemovalWatch)
+		return false;
+
+	g_Items = ArrayCreate();
+	if (!g_Items)
+		return false;
+
+	g_RemovalWatch = entity_data_watch_removal(entity, "OnTrackedEntityRemoved", g_Items);
+	if (!g_RemovalWatch)
+	{
+		ArrayDestroy(g_Items);
+		return false;
+	}
+	return true;
+}
+
+public OnTrackedEntityRemoved(entity, Array:items)
+{
+	// 'entity' is a historical index. Do not query or modify it here.
+	#pragma unused entity
+	g_RemovalWatch = 0;
+	g_Items = Invalid_Array;
+	ArrayDestroy(items);
+}
+
+public plugin_end()
+{
+	if (g_RemovalWatch)
+		entity_data_unwatch_removal(g_RemovalWatch);
+	if (g_Items)
+		ArrayDestroy(g_Items);
+}
+```
+
+Delivery is deferred to the periodic frame sweep (0.25 seconds of server time
+between sweeps while frames are running), and cannot block or veto removal.
+Free edicts, changed edict serials, and client slot resets are detected. A
+player death alone does not end a watch. There is no ordering guarantee between
+watches. No callback is sent for watches abandoned on map end, plugin unload,
+or explicit cancellation. If a plugin is paused when delivery is attempted, the
+callback is not replayed on unpause. Keep resource cleanup in your plugin's
+normal teardown path. Unwatched entities do not add scanning work.
+
 ## Run
 
 - `tests/entity_data/run.sh`: portable C store tests. With GCC/Clang, rerun with

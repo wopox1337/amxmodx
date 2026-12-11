@@ -784,6 +784,7 @@ void C_ServerDeactivate_Post()
 	g_grenades.clear();
 	g_tasksMngr.clear();
 	g_frameActionMngr.clear();
+	EntityDataMapEnd();
 	g_forwards.clear();
 	g_logevents.clearLogEvents();
 	g_events.clearEvents();
@@ -791,7 +792,6 @@ void C_ServerDeactivate_Post()
 	ClearMenus();
 	g_vault.clear();
 	g_xvars.clear();
-	EntityDataMapEnd();
 	g_plugins.clear();
 	g_langMngr.Clear();
 
@@ -1793,6 +1793,7 @@ C_DLLEXPORT	int	Meta_Detach(PLUG_LOADTIME now, PL_UNLOAD_REASON	reason)
 
 	g_auth.clear();
 	g_frameActionMngr.clear();
+	EntityDataMapEnd();
 	g_forwards.clear();
 	g_commands.clear();
 	g_forcemodels.clear();
@@ -1806,7 +1807,6 @@ C_DLLEXPORT	int	Meta_Detach(PLUG_LOADTIME now, PL_UNLOAD_REASON	reason)
 	ClearMenus();
 	g_vault.clear();
 	g_xvars.clear();
-	EntityDataMapEnd();
 	g_plugins.clear();
 	g_langMngr.Clear();
 

@@ -3,6 +3,7 @@
 
 #include <cassert>
 #include <cstdio>
+#include <cstdarg>
 
 enginefuncs_t g_engfuncs;
 globalvars_t *gpGlobals;
@@ -64,6 +65,127 @@ struct Plugin
 		return 0;
 	}
 };
+
+static bool live_forwards[32];
+static int registered_forwards;
+static int delivered;
+static cell last_index;
+static cell last_data;
+static void (*on_delivery)();
+
+int registerSPForwardByName(AMX *, const char *name, ...)
+{
+	if (strcmp(name, "OnRemoved"))
+		return -1;
+	va_list args;
+	va_start(args, name);
+	assert(va_arg(args, int) == FP_CELL);
+	assert(va_arg(args, int) == FP_CELL);
+	assert(va_arg(args, int) == FP_DONE);
+	va_end(args);
+	live_forwards[++registered_forwards] = true;
+	return registered_forwards;
+}
+
+void unregisterSPForward(int id)
+{
+	assert(live_forwards[id]);
+	live_forwards[id] = false;
+}
+
+cell executeForwards(int id, ...)
+{
+	assert(live_forwards[id]);
+	va_list args;
+	va_start(args, id);
+	last_index = va_arg(args, cell);
+	last_data = va_arg(args, cell);
+	va_end(args);
+	++delivered;
+	if (on_delivery)
+		on_delivery();
+	return 0;
+}
+
+static Plugin *callback_plugin;
+static cell callback_current;
+static cell callback_other;
+
+static void CancelFromCallback()
+{
+	assert(!callback_plugin->call("entity_data_unwatch_removal", callback_current, 1));
+	assert(callback_plugin->call("entity_data_unwatch_removal", callback_other, 1));
+	assert(callback_plugin->call("entity_data_watch_removal", 3, 3, 300));
+	EntityDataFrame(); // Must not recursively dispatch the pending queue.
+}
+
+static void TestRemovalWatches(Plugin &a, Plugin &b)
+{
+	a.text(0, "missing");
+	assert(!a.call("entity_data_watch_removal", 3, 3, 50));
+	a.text(0, "OnRemoved");
+	b.text(0, "OnRemoved");
+	assert(!a.call("entity_data_watch_removal", 0, 3, 10));
+	assert(!a.call("entity_data_watch_removal", 3, 2));
+	auto first = a.call("entity_data_watch_removal", 3, 3, 101);
+	auto second = a.call("entity_data_watch_removal", 3, 3, 102);
+	assert(first > 0 && second > first);
+	assert(!b.call("entity_data_unwatch_removal", first, 1));
+	EntityDataFrame(); // Still alive and not reported.
+	assert(delivered == 0);
+
+	++edicts[3].serialnumber; // Slot reused without observing a free frame.
+	callback_plugin = &a;
+	callback_current = first;
+	callback_other = second;
+	on_delivery = CancelFromCallback;
+	gpGlobals->time += 1.0f;
+	EntityDataFrame();
+	on_delivery = nullptr;
+	assert(delivered == 1 && last_index == 3 && last_data == 101);
+
+	gpGlobals->time += 1.0f;
+	EntityDataFrame();
+	assert(delivered == 1);
+	edicts[3].free = true;
+	gpGlobals->time += 1.0f;
+	EntityDataFrame();
+	assert(delivered == 2 && last_index == 3 && last_data == 300);
+	assert(!a.call("entity_data_watch_removal", 3, 3, 103));
+
+	// Client reset invalidates a watch even if the edict retains its serial.
+	auto player = b.call("entity_data_watch_removal", 1, 3, 500);
+	assert(player > second);
+	EntityDataClientReset(1);
+	assert(delivered == 2);
+	gpGlobals->time += 1.0f;
+	EntityDataFrame();
+	assert(delivered == 3 && last_index == 1 && last_data == 500);
+	EntityDataClientReset(1);
+	gpGlobals->time += 1.0f;
+	EntityDataFrame();
+	assert(delivered == 3);
+
+	// Cancel after slot reset but before delivery.
+	auto cancelled = b.call("entity_data_watch_removal", 1, 3, 600);
+	EntityDataClientReset(1);
+	assert(b.call("entity_data_unwatch_removal", cancelled, 1));
+	assert(!b.call("entity_data_unwatch_removal", cancelled, 1));
+
+	assert(b.call("entity_data_watch_removal", 1, 3, 700));
+	EntityDataClientReset(1);
+	assert(b.call("entity_data_watch_removal", 1, 3, 701));
+	EntityDataPluginUnload(&b.vm);
+	assert(a.call("entity_data_watch_removal", 1, 3, 800));
+	EntityDataClientReset(1);
+	assert(a.call("entity_data_watch_removal", 1, 3, 801));
+	EntityDataMapEnd();
+	gpGlobals->time += 1.0f;
+	EntityDataFrame();
+	assert(delivered == 3);
+	for (int id = 1; id <= registered_forwards; ++id)
+		assert(!live_forwards[id]);
+}
 
 int main()
 {
@@ -223,5 +345,6 @@ int main()
 	assert(!b.call("entity_data_exists", 1, 2));
 	EntityDataFrame();
 	EntityDataMapEnd();
+	TestRemovalWatches(a, b);
 	puts("entity_data: native adapter tests passed");
 }

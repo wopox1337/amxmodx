@@ -3,6 +3,9 @@
 #include <engine>
 
 new g_RemovedIndex;
+new g_RemovalWatch;
+new g_RemovalCalls;
+new Array:g_RemovalArray;
 
 public plugin_init()
 {
@@ -50,6 +53,16 @@ public RunEntityDataSmoke()
 	}
 
 	g_RemovedIndex = ent;
+	g_RemovalArray = ArrayCreate(1);
+	ArrayPushCell(g_RemovalArray, 12345);
+	g_RemovalWatch = entity_data_watch_removal(ent, "OnTrackedRemoval", g_RemovalArray);
+	new cancelled = entity_data_watch_removal(ent, "OnCancelledRemoval");
+	if (!g_RemovalWatch || !cancelled || !entity_data_unwatch_removal(cancelled))
+	{
+		remove_entity(ent);
+		set_fail_state("entity-data smoke: removal watch registration or cancellation failed");
+		return;
+	}
 	remove_entity(ent);
 	if (entity_data_exists(ent, "value"))
 	{
@@ -71,8 +84,42 @@ stock bool:CheckPeer(entity, bool:public_read)
 	return callfunc_end() == 1;
 }
 
+public OnTrackedRemoval(entity, Array:items)
+{
+	if (entity != g_RemovedIndex || items != g_RemovalArray || ArrayGetCell(items, 0) != 12345
+		|| entity_data_unwatch_removal(g_RemovalWatch))
+	{
+		set_fail_state("entity-data smoke: removal callback arguments or one-shot semantics failed");
+		return;
+	}
+
+	ArrayDestroy(items);
+	g_RemovalArray = Invalid_Array;
+	++g_RemovalCalls;
+}
+
+public OnCancelledRemoval(entity, any:data)
+{
+	#pragma unused entity, data
+	set_fail_state("entity-data smoke: cancelled callback was called");
+}
+
+public plugin_end()
+{
+	if (g_RemovalArray)
+	{
+		entity_data_unwatch_removal(g_RemovalWatch);
+		ArrayDestroy(g_RemovalArray);
+	}
+}
+
 public CheckEntityDataReuse()
 {
+	if (g_RemovalCalls != 1 || g_RemovalArray)
+	{
+		set_fail_state("entity-data smoke: removal callback did not release its resource");
+		return;
+	}
 	new ent = create_entity("info_target");
 	if (!ent || ent != g_RemovedIndex)
 	{

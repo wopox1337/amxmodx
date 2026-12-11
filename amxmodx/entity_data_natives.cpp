@@ -10,9 +10,61 @@
 // AMX Mod X core natives for plugin-local data attached to live edicts.
 #include "amxmodx.h"
 #include "entity_data.h"
+#include <limits.h>
 
 static EntityDataStore g_EntityData;
 static float g_EntityDataNextSweep;
+
+struct EntityRemovalWatch
+{
+	EntityRemovalWatch *next;
+	AMX *owner;
+	int index;
+	int serial;
+	int forward;
+	cell token;
+	cell data;
+};
+
+static EntityRemovalWatch *g_EntityRemovalWatches;
+static EntityRemovalWatch *g_PendingEntityRemovals;
+static EntityRemovalWatch *g_ReadyEntityRemovals;
+static cell g_LastEntityRemovalToken;
+static bool g_DispatchingEntityRemovals;
+
+static void MoveToPending(EntityRemovalWatch **link)
+{
+	auto watch = *link;
+	*link = watch->next;
+	watch->next = g_PendingEntityRemovals;
+	g_PendingEntityRemovals = watch;
+}
+
+static void DeleteWatch(EntityRemovalWatch *watch)
+{
+	unregisterSPForward(watch->forward);
+	free(watch);
+}
+
+static bool CancelWatches(EntityRemovalWatch **link, const void *owner, cell token = 0)
+{
+	bool cancelled = false;
+	while (*link)
+	{
+		auto watch = *link;
+		if ((!owner || watch->owner == owner) && (!token || watch->token == token))
+		{
+			*link = watch->next;
+			DeleteWatch(watch);
+			if (token)
+				return true;
+			cancelled = true;
+		}
+		else
+			link = &watch->next;
+	}
+	return cancelled;
+}
 
 static int ResolveEntity(int index, int *serial, void *)
 {
@@ -29,25 +81,65 @@ static int ResolveEntity(int index, int *serial, void *)
 
 void EntityDataFrame()
 {
-	if (g_EntityData.active && gpGlobals->time >= g_EntityDataNextSweep)
+	if (g_DispatchingEntityRemovals || !gpGlobals)
+		return;
+
+	if ((g_EntityData.active || g_EntityRemovalWatches || g_PendingEntityRemovals) &&
+	    gpGlobals->time >= g_EntityDataNextSweep)
 	{
-		EntityDataSweep(&g_EntityData, ResolveEntity, nullptr);
 		g_EntityDataNextSweep = gpGlobals->time + 0.25f;
+		EntityDataSweep(&g_EntityData, ResolveEntity, nullptr);
+
+		for (auto link = &g_EntityRemovalWatches; *link;)
+		{
+			auto watch = *link;
+			int serial;
+			if (!ResolveEntity(watch->index, &serial, nullptr) || serial != watch->serial)
+				MoveToPending(link);
+			else
+				link = &watch->next;
+		}
+
+		// Remove each subscription before running Pawn. A callback can cancel
+		// another pending watch or register a watch for a new occupant of the slot.
+		g_DispatchingEntityRemovals = true;
+		g_ReadyEntityRemovals = g_PendingEntityRemovals;
+		g_PendingEntityRemovals = nullptr;
+		while (auto watch = g_ReadyEntityRemovals)
+		{
+			g_ReadyEntityRemovals = watch->next;
+			executeForwards(watch->forward, static_cast<cell>(watch->index), watch->data);
+			DeleteWatch(watch);
+		}
+		g_DispatchingEntityRemovals = false;
 	}
 }
 
 void EntityDataClientReset(int index)
 {
 	EntityDataForget(&g_EntityData, index);
+	for (auto link = &g_EntityRemovalWatches; *link;)
+	{
+		if ((*link)->index == index)
+			MoveToPending(link);
+		else
+			link = &(*link)->next;
+	}
 }
 
 void EntityDataPluginUnload(const void *owner)
 {
 	EntityDataForgetOwner(&g_EntityData, owner);
+	CancelWatches(&g_EntityRemovalWatches, owner);
+	CancelWatches(&g_PendingEntityRemovals, owner);
+	CancelWatches(&g_ReadyEntityRemovals, owner);
 }
 
 void EntityDataMapEnd()
 {
+	CancelWatches(&g_EntityRemovalWatches, nullptr);
+	CancelWatches(&g_PendingEntityRemovals, nullptr);
+	CancelWatches(&g_ReadyEntityRemovals, nullptr);
 	EntityDataClear(&g_EntityData);
 	g_EntityDataNextSweep = 0.0f;
 }
@@ -252,6 +344,49 @@ static cell AMX_NATIVE_CALL entity_data_get_public_array(AMX *amx, cell *params)
 	return GetValue(amx, params, EntityDataArray, true);
 }
 
+static cell AMX_NATIVE_CALL entity_data_watch_removal(AMX *amx, cell *params)
+{
+	if (params[0] != 3 * sizeof(cell) || g_LastEntityRemovalToken == INT_MAX)
+		return 0;
+
+	int serial;
+	char callback[sNAMEMAX + 1];
+	if (!ResolveEntity(params[1], &serial, nullptr) ||
+	    !ReadText(amx, params[2], callback, sizeof(callback)) || !callback[0])
+		return 0;
+
+	auto watch = static_cast<EntityRemovalWatch *>(malloc(sizeof(EntityRemovalWatch)));
+	if (!watch)
+		return 0;
+
+	int forward = registerSPForwardByName(amx, callback, FP_CELL, FP_CELL, FP_DONE);
+	if (forward < 0)
+	{
+		free(watch);
+		return 0;
+	}
+
+	watch->owner = amx;
+	watch->index = params[1];
+	watch->serial = serial;
+	watch->forward = forward;
+	watch->token = ++g_LastEntityRemovalToken;
+	watch->data = params[3];
+	watch->next = g_EntityRemovalWatches;
+	g_EntityRemovalWatches = watch;
+	return watch->token;
+}
+
+static cell AMX_NATIVE_CALL entity_data_unwatch_removal(AMX *amx, cell *params)
+{
+	if (params[0] != sizeof(cell) || params[1] <= 0)
+		return 0;
+
+	return CancelWatches(&g_EntityRemovalWatches, amx, params[1]) ||
+	       CancelWatches(&g_PendingEntityRemovals, amx, params[1]) ||
+	       CancelWatches(&g_ReadyEntityRemovals, amx, params[1]);
+}
+
 AMX_NATIVE_INFO g_EntityDataNatives[] =
 {
 	{"entity_data_set", entity_data_set},
@@ -266,5 +401,7 @@ AMX_NATIVE_INFO g_EntityDataNatives[] =
 	{"entity_data_get_public", entity_data_get_public},
 	{"entity_data_get_public_string", entity_data_get_public_string},
 	{"entity_data_get_public_array", entity_data_get_public_array},
+	{"entity_data_watch_removal", entity_data_watch_removal},
+	{"entity_data_unwatch_removal", entity_data_unwatch_removal},
 	{nullptr, nullptr}
 };
